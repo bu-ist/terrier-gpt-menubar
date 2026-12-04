@@ -1,5 +1,9 @@
 import SwiftUI
+#if canImport(AppKit)
 import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 
 /// Design tokens and materials for the macOS 27 "Liquid Glass" chrome.
 ///
@@ -349,7 +353,11 @@ extension TG {
     /// way `tgAnimation` does inside one.
     @MainActor
     static func animate(_ animation: Animation, _ changes: () -> Void) {
+        #if canImport(AppKit)
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+        let calm = UIAccessibility.isReduceMotionEnabled
+        #endif
         withAnimation(calm ? nil : animation, changes)
     }
 }
