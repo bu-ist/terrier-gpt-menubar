@@ -106,6 +106,7 @@ final class CaptureCoordinator: ObservableObject {
             if let resolved,
                let context = await CompanionBridge.capture(from: resolved, mode: mode) {
                 self.add(context)
+                self.replaceSiteCard(for: context.body)
                 self.applySuggestedInstruction(for: context)
                 return Toast(
                     kind: context.partial == nil ? .success : .info,
@@ -118,6 +119,7 @@ final class CaptureCoordinator: ObservableObject {
                 return try await BrowserBridge.captureFromFrontmost(mode: mode)
             }()
             self.add(context)
+            self.replaceSiteCard(for: context.body)
             self.applySuggestedInstruction(for: context)
             let modeLabel = mode == .fullPage ? "Full page · " : ""
             // Say why the richer companion capture was skipped, instead of falling back silently.
@@ -220,6 +222,35 @@ final class CaptureCoordinator: ObservableObject {
     }
 
     // MARK: - Managing captures
+
+    /// Replaces the site chip for this page. The chip starts off, and stays off
+    /// across a recapture of the same card until the analyst turns it on.
+    /// A page that names no site clears the previous chip.
+    func replaceSiteCard(for body: String) {
+        let match = SiteCard.matchFile(in: body)
+        TG.animate(TG.Motion.morph) {
+            guard let match else {
+                contexts.removeAll { $0.source == .site }
+                return
+            }
+            let context = CapturedContext(
+                source: .site,
+                title: match.title,
+                detail: match.detail,
+                body: match.body,
+                isEnabled: false
+            )
+            if let existing = contexts.firstIndex(where: { $0.source == .site }) {
+                var next = context
+                if contexts[existing].body == context.body {
+                    next.isEnabled = contexts[existing].isEnabled
+                }
+                contexts[existing] = next
+            } else {
+                contexts.append(context)
+            }
+        }
+    }
 
     func add(_ context: CapturedContext) {
         TG.animate(TG.Motion.morph) {

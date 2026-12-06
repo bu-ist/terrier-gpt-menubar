@@ -54,6 +54,17 @@ check("CTS Recipes is woken once", announced.components(separatedBy: "ctsrecipes
 check("no answer text rides in a URL", !announced.contains("firmware") && !announced.contains("verdict"))
 check("no catalog prompt rides in a URL", !announced.contains("SECRET-PROMPT"))
 
+let siteMissing = reply(["op": "site-catalog", "id": "s0"])
+check("a missing site catalog is no-catalog", siteMissing["ok"] as? Bool == false && siteMissing["reason"] as? String == "no-catalog")
+
+let siteDir = root.appendingPathComponent("ask-cts", isDirectory: true)
+try! FileManager.default.createDirectory(at: siteDir, withIntermediateDirectories: true)
+let siteCatalog: [String: Any] = ["built": "2026-10-31", "sites": [["code": "LAB", "title": "SITE_CARD_BODY_4c1d"]]]
+try! JSONSerialization.data(withJSONObject: siteCatalog).write(to: siteDir.appendingPathComponent("catalog.json"))
+let siteServed = reply(["op": "site-catalog", "id": "s1"])
+let servedSites = (siteServed["catalog"] as? [String: Any])?["sites"] as? [[String: Any]]
+check("the site catalog is served", siteServed["ok"] as? Bool == true && servedSites?.first?["code"] as? String == "LAB")
+
 let unknown = reply(["op": "launch-missiles"])
 check("an unknown op is refused", unknown["ok"] as? Bool == false)
 

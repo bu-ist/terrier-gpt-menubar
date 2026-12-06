@@ -22,6 +22,7 @@ TerrierGPT Companion.
 ```bash
 xcodebuild -project TerrierGPTMenu.xcodeproj -scheme TerrierGPTMenu -configuration Debug build
 Scripts/tests/test-safari-handler.sh
+Scripts/tests/test-site-card.sh
 ```
 
 The Safari phase needs Node and the companion cloned next to this repo
