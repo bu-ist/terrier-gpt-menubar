@@ -4,7 +4,8 @@
 Chrome starts this process and speaks length-prefixed JSON on stdin/stdout.
 The host writes the same handoff envelope the menu-bar app writes, asks the
 extension for the front tab when the menu drops a request file, and serves
-`browser-actions.json` when the extension asks for its catalog.
+`browser-actions.json` when the extension asks for its catalog, and serves
+`ask-cts/catalog.json` when the extension asks which CTS site a page is about.
 
 Nothing here opens a network connection. `open` is used only for
 `terriergpt://companion` and `ctsrecipes://inbox`.
@@ -25,6 +26,7 @@ from urllib.parse import quote
 
 HOST_VERSION = 1
 MAX_MESSAGE = 1024 * 1024
+MAX_CATALOG = 900_000
 MAX_TEXT = 180_000
 REQUEST_STALE_MS = 8000
 ANSWER_CONTRACT = "terriergpt-answer"
@@ -210,6 +212,29 @@ def handle_handoff(message):
     })
 
 
+def handle_site_catalog(message):
+    """The CTS site books built on this Mac. The page text is not logged."""
+    reply_id = message.get("id")
+    path = support_dir() / "ask-cts" / "catalog.json"
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        send({"id": reply_id, "ok": False, "op": "site-catalog", "reason": "no-catalog"})
+        return
+    if len(raw) > MAX_CATALOG:
+        send({"id": reply_id, "ok": False, "op": "site-catalog", "reason": "catalog-too-large"})
+        return
+    try:
+        catalog = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        send({"id": reply_id, "ok": False, "op": "site-catalog", "reason": "no-catalog"})
+        return
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("sites"), list):
+        send({"id": reply_id, "ok": False, "op": "site-catalog", "reason": "no-catalog"})
+        return
+    send({"id": reply_id, "ok": True, "op": "site-catalog", "catalog": catalog})
+
+
 def handle_catalog(message):
     """Read the catalog CTS Recipes wrote. The prompt text is the reply, not a log."""
     reply_id = message.get("id")
@@ -304,8 +329,12 @@ def main():
                 write_response(message)
             elif op == "catalog":
                 handle_catalog(message)
+            elif op == "site-catalog":
+                handle_site_catalog(message)
             elif op == "hello":
                 send({"host": HOST_VERSION, "ok": True, "op": "hello"})
+            else:
+                send({"id": message.get("id"), "ok": False, "op": op or "unknown", "reason": "unknown-op"})
     finally:
         stop.set()
         forget_beat()

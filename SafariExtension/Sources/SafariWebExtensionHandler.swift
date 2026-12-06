@@ -14,6 +14,7 @@ import SafariServices
 ///   `handoffs/inbox/` when CTS Recipes should run it, then announces it with
 ///   `terriergpt://companion?…` (and `ctsrecipes://inbox`).
 /// - `catalog` returns `browser-actions.json`, the Tickets shelf CTS Recipes writes.
+/// - `site-catalog` returns `ask-cts/catalog.json`, the CTS site books built on this Mac.
 ///
 /// The extension is sandboxed. Its entitlements allow exactly one folder outside the
 /// container: `~/Library/Application Support/TerrierGPTMenu/`.
@@ -45,6 +46,8 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             return handoff(message, id: id)
         case "catalog":
             return catalog(id: id)
+        case "site-catalog":
+            return siteCatalog(id: id)
         case "hello":
             return ["ok": true, "op": "hello", "host": 1, "browser": "Safari"]
         default:
@@ -115,6 +118,24 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             return ["ok": false, "op": "catalog", "id": json(id), "reason": "no-catalog"]
         }
         return ["ok": true, "op": "catalog", "id": json(id), "catalog": object]
+    }
+
+    /// `ask-cts/catalog.json`, the CTS site books built on this Mac. Same file the Chrome host serves.
+    private static func siteCatalog(id: String?) -> [String: Any] {
+        let url = supportDirectory.appendingPathComponent("ask-cts/catalog.json")
+        guard let data = try? Data(contentsOf: url) else {
+            return ["ok": false, "op": "site-catalog", "id": json(id), "reason": "no-catalog"]
+        }
+        if data.count > 900_000 {
+            return ["ok": false, "op": "site-catalog", "id": json(id), "reason": "catalog-too-large"]
+        }
+        guard
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            object["sites"] is [Any]
+        else {
+            return ["ok": false, "op": "site-catalog", "id": json(id), "reason": "no-catalog"]
+        }
+        return ["ok": true, "op": "site-catalog", "id": json(id), "catalog": object]
     }
 
     /// A reply goes back to JavaScript, so a missing value is `null`, never a boxed Optional.
