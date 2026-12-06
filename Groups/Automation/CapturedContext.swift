@@ -15,6 +15,7 @@ nonisolated struct CapturedContext: Identifiable, Equatable, Hashable {
         case answer
         case mail
         case outlook
+        case site
 
         var symbol: String {
             switch self {
@@ -24,6 +25,7 @@ nonisolated struct CapturedContext: Identifiable, Equatable, Hashable {
             case .answer: return "text.quote"
             case .mail: return "envelope"
             case .outlook: return "envelope.badge"
+            case .site: return "building.2"
             }
         }
 
@@ -35,6 +37,7 @@ nonisolated struct CapturedContext: Identifiable, Equatable, Hashable {
             case .answer: return "TerrierGPT"
             case .mail: return "Mail"
             case .outlook: return "Outlook"
+            case .site: return "Site"
             }
         }
 
@@ -46,6 +49,7 @@ nonisolated struct CapturedContext: Identifiable, Equatable, Hashable {
             case .answer: return TG.scarlet
             case .mail: return .blue
             case .outlook: return TG.azure
+            case .site: return TG.gold
             }
         }
     }
