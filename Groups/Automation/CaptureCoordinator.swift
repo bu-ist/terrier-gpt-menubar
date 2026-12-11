@@ -203,7 +203,7 @@ final class CaptureCoordinator: ObservableObject {
         await captureBrowser(defaultBrowser ?? BrowserTarget.running.first, mode: .fullPage)
     }
 
-    /// Captures whatever the user has selected inside the TerrierGPT page.
+    /// Captures whatever the user has selected inside the TerrierChat page.
     func captureAnswer() async {
         guard let webModel else { return }
         let text = await webModel.selectedText()
@@ -213,7 +213,7 @@ final class CaptureCoordinator: ObservableObject {
         }
         add(CapturedContext(
             source: .answer,
-            title: webModel.pageTitle.isEmpty ? "TerrierGPT answer" : webModel.pageTitle,
+            title: webModel.pageTitle.isEmpty ? "TerrierChat answer" : webModel.pageTitle,
             detail: "\(text.count) characters",
             url: webModel.currentURL(),
             body: text
@@ -298,7 +298,7 @@ final class CaptureCoordinator: ObservableObject {
 
     /// Puts the composed prompt on the clipboard so the user can paste it into the chat.
     ///
-    /// Typing straight into TerrierGPT's composer would mean injecting JavaScript into markup
+    /// Typing straight into TerrierChat's composer would mean injecting JavaScript into markup
     /// we don't control; one redesign upstream and it breaks silently. Clipboard-and-paste is
     /// boring, but it keeps working.
     func copyPrompt() {
@@ -317,12 +317,12 @@ final class CaptureCoordinator: ObservableObject {
         if let webModel, AuthManager.shared.phase == .signedIn {
             let text = await webModel.selectionOrPageText()
             if !text.isEmpty {
-                let title = webModel.pageTitle.isEmpty ? "TerrierGPT" : webModel.pageTitle
+                let title = webModel.pageTitle.isEmpty ? "TerrierChat" : webModel.pageTitle
                 return (title, text, webModel.currentURL())
             }
         }
         let prompt = composedPrompt
-        return ("TerrierGPT prompt", prompt, contexts.first?.url)
+        return ("TerrierChat prompt", prompt, contexts.first?.url)
     }
 
     /// Opens a Mail reply draft to the selected message. Never sends.
@@ -481,7 +481,7 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    /// The main handoff: write a brief with the context and TerrierGPT's answer, put it on the
+    /// The main handoff: write a brief with the context and TerrierChat's answer, put it on the
     /// clipboard, and open the chosen assistant with it.
     func handOff(to target: AITarget, task: String, contexts: [CapturedContext]) async {
         AITarget.last = target
@@ -545,7 +545,7 @@ final class CaptureCoordinator: ObservableObject {
             return Toast(
                 kind: .info,
                 title: "Handoff \(verb) — answer text",
-                detail: "No JSON block in the answer. ⋯ ▸ Automation ▸ Copy standing instruction makes TerrierGPT add one every time.",
+                detail: "No JSON block in the answer. ⋯ ▸ Automation ▸ Copy standing instruction makes TerrierChat add one every time.",
                 action: .reveal(saved.url)
             )
         }
@@ -573,7 +573,7 @@ final class CaptureCoordinator: ObservableObject {
         show(Toast(
             kind: .success,
             title: "Standing instruction copied",
-            detail: "Paste it into your TerrierGPT agent's Instructions (Agent Builder)"
+            detail: "Paste it into your TerrierChat agent's Instructions (Agent Builder)"
         ))
     }
 
@@ -719,14 +719,14 @@ final class CaptureCoordinator: ObservableObject {
     private static func shortTitle(from title: String, fallbackBody: String) -> String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate = trimmed.isEmpty
-            ? (fallbackBody.split(separator: "\n").first.map(String.init) ?? "TerrierGPT")
+            ? (fallbackBody.split(separator: "\n").first.map(String.init) ?? "TerrierChat")
             : trimmed
         return candidate.count > 120 ? String(candidate.prefix(120)) + "…" : candidate
     }
 
     /// Notes takes HTML. Paragraph-per-line keeps line breaks that a single `<p>` would eat.
     private static func notesHTML(body: String, url: URL?, stamp: String) -> String {
-        var html = "<p><i>Captured from TerrierGPT — \(stamp.htmlEscaped)</i></p>\n"
+        var html = "<p><i>Captured from TerrierChat — \(stamp.htmlEscaped)</i></p>\n"
         if let url {
             html += "<p><a href=\"\(url.absoluteString.htmlEscaped)\">\(url.absoluteString.htmlEscaped)</a></p>\n"
         }

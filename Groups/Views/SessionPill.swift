@@ -85,11 +85,11 @@ struct SessionPill: View {
 
     private var helpText: String {
         switch phase {
-        case .loading: return "Loading TerrierGPT…"
+        case .loading: return "Loading TerrierChat…"
         case .signedOut: return "Signed out — sign in inside the window if prompted"
         case .authenticating: return "Signing in via BU / Microsoft SSO…"
-        case .signedIn: return "Signed in to TerrierGPT"
-        case .unreachable: return "Can't reach TerrierGPT — check your connection or VPN"
+        case .signedIn: return "Signed in to TerrierChat"
+        case .unreachable: return "Can't reach TerrierChat — check your connection or VPN"
         }
     }
 }

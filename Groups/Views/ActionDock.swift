@@ -77,7 +77,7 @@ struct ActionDock: View {
                 }
                 .buttonStyle(.glassPill(tint: TG.jade, prominent: true, id: "handoff", in: glass))
                 .keyboardShortcut("j", modifiers: [.command, .shift])
-                .help("Send TerrierGPT's answer, with its context, to Claude, Gemini, or Grok (⇧⌘J)")
+                .help("Send TerrierChat's answer, with its context, to Claude, Gemini, or Grok (⇧⌘J)")
                 .popover(isPresented: isShowing(.handoff), arrowEdge: .top) {
                     HandoffPicker(coordinator: coordinator, isPresented: isShowing(.handoff))
                 }
@@ -120,7 +120,7 @@ struct ActionDock: View {
 
     /// Notes appends by title, so show the user which note they'd be appending to.
     private var noteTitleHint: String {
-        let resolved = pageTitle.isEmpty ? "TerrierGPT" : pageTitle
+        let resolved = pageTitle.isEmpty ? "TerrierChat" : pageTitle
         return resolved.count > 28 ? String(resolved.prefix(28)) + "…" : resolved
     }
 
@@ -177,7 +177,7 @@ private struct HandoffPicker: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Hand off to…")
                     .font(.system(size: 15, weight: .semibold))
-                Text("Your question, context, and TerrierGPT's answer — copied and ready.")
+                Text("Your question, context, and TerrierChat's answer — copied and ready.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -376,8 +376,8 @@ struct AutomationMenu: View {
                 }
                 Button(
                     ReminderPromptWatcher.shared.isEnabled
-                        ? "Stop watching Reminders “TerrierGPT”"
-                        : "Watch Reminders “TerrierGPT” list"
+                        ? "Stop watching Reminders “TerrierChat”"
+                        : "Watch Reminders “TerrierChat” list"
                 ) {
                     ReminderPromptWatcher.shared.setEnabled(!ReminderPromptWatcher.shared.isEnabled)
                 }

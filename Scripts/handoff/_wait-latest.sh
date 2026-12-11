@@ -8,5 +8,5 @@ for _ in {1..30}; do
   if (( now > before )); then cat "$LATEST"; exit 0; fi
   sleep 0.5
 done
-echo "No new handoff after 15s — check the toast in the TerrierGPT panel." >&2
+echo "No new handoff after 15s — check the toast in the TerrierChat panel." >&2
 exit 1

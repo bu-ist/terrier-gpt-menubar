@@ -11,7 +11,7 @@ enum LaunchAtLogin {
     static var statusMessage: String? {
         switch SMAppService.mainApp.status {
         case .requiresApproval:
-            return "Approve TerrierGPT under System Settings → General → Login Items & Extensions."
+            return "Approve TerrierChat under System Settings → General → Login Items & Extensions."
         case .notFound:
             return "Launch at Login works after the app is installed (e.g. in Applications)."
         default:

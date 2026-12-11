@@ -106,7 +106,7 @@ struct ContentView: View {
                 .foregroundStyle(TG.scarletSoft)
                 .accessibilityHidden(true)
             VStack(spacing: 4) {
-                Text("Can't reach TerrierGPT")
+                Text("Can't reach TerrierChat")
                     .font(.system(size: 15, weight: .semibold))
                 Text("Check your connection or the BU VPN, then try again.")
                     .font(.system(size: 12))

@@ -13,5 +13,5 @@ on run argv
 		set stamp to do shell script "stat -f %m " & quoted form of latestPath & " 2>/dev/null || echo 0"
 		if (stamp as integer) > (startStamp as integer) then return (do shell script "cat " & quoted form of latestPath)
 	end repeat
-	error "No new handoff after 15s — check the toast in the TerrierGPT panel."
+	error "No new handoff after 15s — check the toast in the TerrierChat panel."
 end run

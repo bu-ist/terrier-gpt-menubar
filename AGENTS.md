@@ -1,9 +1,9 @@
 # Agent conventions — terrier-gpt-menubar
 
-TerrierGPT Menu: a macOS menu-bar app (SwiftUI, Liquid Glass, macOS 27 SDK, deployment target
-macOS 26.6) around TerrierGPT. It captures context from other apps, files answers into Notes,
+TerrierChat Menu: a macOS menu-bar app (SwiftUI, Liquid Glass, macOS 27 SDK, deployment target
+macOS 26.6) around TerrierChat. It captures context from other apps, files answers into Notes,
 Reminders, and Calendar, hands off JSON to CTS Recipes, and carries the Safari build of
-TerrierGPT Companion.
+TerrierChat Companion.
 
 ## Layout
 

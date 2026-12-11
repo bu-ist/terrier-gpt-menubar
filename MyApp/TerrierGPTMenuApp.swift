@@ -7,7 +7,7 @@ struct TerrierGPTMenuApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("TerrierGPT", systemImage: "sparkles") {
+        MenuBarExtra("TerrierChat", systemImage: "sparkles") {
             ContentView()
                 .frame(minWidth: 600, idealWidth: 760, minHeight: 720, idealHeight: 900)
         }
@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // ⌥Space summons the panel without Accessibility permission.
         GlobalHotKey.shared.start()
-        // Opt-in round-trip: incomplete items in the "TerrierGPT" Reminders list → prompt.
+        // Opt-in round-trip: incomplete items in the "TerrierChat" Reminders list → prompt.
         ReminderPromptWatcher.shared.startIfEnabled()
     }
 

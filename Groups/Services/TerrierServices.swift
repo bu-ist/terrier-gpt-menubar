@@ -1,17 +1,17 @@
 import AppKit
 import Foundation
 
-/// Backs the "Ask TerrierGPT" entries in every app's Services menu.
+/// Backs the "Ask TerrierChat" entries in every app's Services menu.
 ///
 /// This is the cheapest possible integration surface: any app that can put text on a
-/// pasteboard — Mail, Preview, Pages, Xcode, a PDF, a web page — gets a TerrierGPT entry for
+/// pasteboard — Mail, Preview, Pages, Xcode, a PDF, a web page — gets a TerrierChat entry for
 /// free, with no per-app scripting and no Automation permission.
 ///
 /// The `@objc` method names here must match the `NSMessage` values in `NSServices` in
 /// `TerrierGPTMenu-Info.plist`, or the menu item appears and does nothing.
 final class TerrierServicesProvider: NSObject {
 
-    /// Services menu → "Ask TerrierGPT".
+    /// Services menu → "Ask TerrierChat".
     @objc func askTerrierGPT(
         _ pasteboard: NSPasteboard,
         userData: String?,
@@ -20,7 +20,7 @@ final class TerrierServicesProvider: NSObject {
         handle(pasteboard: pasteboard, instruction: PromptComposer.defaultInstruction, error: error)
     }
 
-    /// Services menu → "Summarize with TerrierGPT".
+    /// Services menu → "Summarize with TerrierChat".
     @objc func summarizeWithTerrierGPT(
         _ pasteboard: NSPasteboard,
         userData: String?,
@@ -33,7 +33,7 @@ final class TerrierServicesProvider: NSObject {
         )
     }
 
-    /// Services menu → "Explain with TerrierGPT".
+    /// Services menu → "Explain with TerrierChat".
     @objc func explainWithTerrierGPT(
         _ pasteboard: NSPasteboard,
         userData: String?,

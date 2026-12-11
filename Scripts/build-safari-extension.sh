@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds TerrierGPT Companion for Safari into the app extension. Xcode runs this
-# as the "Build web extension" phase of the TerrierGPT Companion target, so the
+# Builds TerrierChat Companion for Safari into the app extension. Xcode runs this
+# as the "Build web extension" phase of the TerrierChat Companion target, so the
 # extension always matches ../terrier-gpt-companion: change the companion, press
 # Run, and Safari has the change. Nothing is copied into this repo.
 #
@@ -19,7 +19,7 @@ for candidate in /opt/homebrew/bin/node /usr/local/bin/node; do
 done
 
 if [ ! -f "$COMPANION/tools/build.mjs" ]; then
-  echo "error: TerrierGPT Companion not found at $COMPANION. Clone bu-ist/terrier-gpt-companion next to this repo, or set TERRIERGPT_COMPANION_DIR."
+  echo "error: TerrierChat Companion not found at $COMPANION. Clone bu-ist/terrier-gpt-companion next to this repo, or set TERRIERGPT_COMPANION_DIR."
   exit 1
 fi
 if [ -z "$NODE" ]; then
@@ -35,4 +35,4 @@ fi
 
 "$NODE" "$COMPANION/tools/build.mjs" safari --out "$OUT"
 REV="$(git -C "$COMPANION" describe --always --dirty 2>/dev/null || echo unknown)"
-echo "TerrierGPT Companion $REV built into $OUT"
+echo "TerrierChat Companion $REV built into $OUT"

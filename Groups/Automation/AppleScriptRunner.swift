@@ -21,7 +21,7 @@ nonisolated enum AutomationError: LocalizedError {
         case .notRunning(let app):
             return "\(app) isn't running."
         case .permissionDenied(let app):
-            return "TerrierGPT isn't allowed to control \(app)."
+            return "TerrierChat isn't allowed to control \(app)."
         case .permissionNotGranted(let app):
             return "Waiting for permission to control \(app)."
         case .javaScriptFromAppleEventsDisabled(let app):

@@ -20,7 +20,7 @@ enum HandoffService {
         case jsonOnly
     }
 
-    /// Reads the TerrierGPT page, extracts the payload, and writes the handoff file.
+    /// Reads the TerrierChat page, extracts the payload, and writes the handoff file.
     ///
     /// - Parameters:
     ///   - contract: Only accept a payload with this `contract`. In `.smart` mode, asking for
@@ -245,11 +245,11 @@ enum HandoffError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noPage:
-            return "TerrierGPT isn't open"
+            return "TerrierChat isn't open"
         case .notSignedIn:
-            return "Sign in to TerrierGPT first"
+            return "Sign in to TerrierChat first"
         case .emptyPage:
-            return "The TerrierGPT page has no text yet"
+            return "The TerrierChat page has no text yet"
         case .nothingFound(let contract, let hadSelection):
             if hadSelection { return "The selection isn't \(contract.map { "a \($0) " } ?? "")JSON" }
             return contract.map { "No \($0) block on the page" } ?? "No JSON block on the page"
@@ -265,7 +265,7 @@ enum HandoffError: LocalizedError {
         case .nothingFound(_, true):
             return "Select just the JSON block, or clear the selection to search the page."
         case .nothingFound(let contract, false):
-            return "Ask TerrierGPT to end its answer with a ```json block"
+            return "Ask TerrierChat to end its answer with a ```json block"
                 + (contract.map { " for \($0) — ⋯ ▸ Automation ▸ Copy JSON request puts the instruction on the clipboard." } ?? ".")
         }
     }

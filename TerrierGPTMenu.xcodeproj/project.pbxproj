@@ -396,10 +396,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = TerrierGPTMenu;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "TerrierGPT uses automation to read the page you are looking at in your browser, selected Mail and Outlook messages, Finder selections, and to file answers into Apple Notes or open email drafts.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "TerrierGPT creates calendar events from answers you choose to schedule.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "TerrierGPT needs the microphone only if you use voice input on the TerrierGPT website.";
-				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "TerrierGPT creates reminders from answers you choose to follow up on.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "TerrierChat uses automation to read the page you are looking at in your browser, selected Mail and Outlook messages, Finder selections, and to file answers into Apple Notes or open email drafts.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "TerrierChat creates calendar events from answers you choose to schedule.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "TerrierChat needs the microphone only if you use voice input on the TerrierChat website.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "TerrierChat creates reminders from answers you choose to follow up on.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				MARKETING_VERSION = 1.0;
@@ -446,10 +446,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = TerrierGPTMenu;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "TerrierGPT uses automation to read the page you are looking at in your browser, selected Mail and Outlook messages, Finder selections, and to file answers into Apple Notes or open email drafts.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "TerrierGPT creates calendar events from answers you choose to schedule.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "TerrierGPT needs the microphone only if you use voice input on the TerrierGPT website.";
-				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "TerrierGPT creates reminders from answers you choose to follow up on.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "TerrierChat uses automation to read the page you are looking at in your browser, selected Mail and Outlook messages, Finder selections, and to file answers into Apple Notes or open email drafts.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "TerrierChat creates calendar events from answers you choose to schedule.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "TerrierChat needs the microphone only if you use voice input on the TerrierChat website.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "TerrierChat creates reminders from answers you choose to follow up on.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				MARKETING_VERSION = 1.0;
@@ -487,7 +487,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SafariExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "TerrierGPT Companion";
+				INFOPLIST_KEY_CFBundleDisplayName = "TerrierChat Companion";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -522,7 +522,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SafariExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "TerrierGPT Companion";
+				INFOPLIST_KEY_CFBundleDisplayName = "TerrierChat Companion";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -129,10 +129,10 @@ final class WebViewModel: ObservableObject {
 
     // MARK: - Reading the page
 
-    /// The text the user has selected inside the TerrierGPT page.
+    /// The text the user has selected inside the TerrierChat page.
     ///
     /// This is deliberately selection-based rather than scraping the DOM for "the last
-    /// assistant message": TerrierGPT's markup is not ours and would break on any redesign,
+    /// assistant message": TerrierChat's markup is not ours and would break on any redesign,
     /// whereas `getSelection()` is a web standard and shows the user exactly what they're
     /// about to file into Notes.
     func selectedText() async -> String {
@@ -160,7 +160,7 @@ final class WebViewModel: ObservableObject {
     /// of every `<pre>` block, and the readable page text.
     ///
     /// `<pre>` is how any Markdown renderer emits a fenced code block, so this leans on HTML
-    /// semantics rather than on TerrierGPT's class names — the same reason `selectedText()`
+    /// semantics rather than on TerrierChat's class names — the same reason `selectedText()`
     /// uses `getSelection()`. Rendering strips the ```json fence, which is why the blocks are
     /// read as elements instead of being searched for in `innerText`.
     ///
@@ -178,7 +178,7 @@ final class WebViewModel: ObservableObject {
             var el = document.querySelector('main') || document.body;
             var text = (el.innerText || '').trim().slice(-\(limit));
             // Newest assistant message, best effort. These are the containers chat UIs
-            // (TerrierGPT's included) render Markdown answers into; if none match, the
+            // (TerrierChat's included) render Markdown answers into; if none match, the
             // caller falls back to the page text. Nothing here is required to work.
             var last = null, prose = null;
             var selectors = ['[data-message-author-role="assistant"]', '.agent-turn', '.markdown.prose', '.markdown'];
@@ -353,7 +353,7 @@ struct WebView: NSViewRepresentable {
 
             guard let host = url.host?.lowercased() else { return true }
 
-            // Always allow both TerrierGPT app hosts so Prod↔Test SSO hops stay in-panel.
+            // Always allow both TerrierChat app hosts so Prod↔Test SSO hops stay in-panel.
             if AuthManager.isTerrierAppHost(host) {
                 return true
             }
@@ -564,7 +564,7 @@ struct WebView: NSViewRepresentable {
             }
         }
 
-        /// File `<input type="file">` pickers. Without this, attaching a file to a TerrierGPT
+        /// File `<input type="file">` pickers. Without this, attaching a file to a TerrierChat
         /// chat does nothing at all.
         func webView(
             _ webView: WKWebView,
@@ -621,7 +621,7 @@ struct WebView: NSViewRepresentable {
         ) {
             let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
-            let name = suggestedFilename.isEmpty ? "TerrierGPT-download" : suggestedFilename
+            let name = suggestedFilename.isEmpty ? "TerrierChat-download" : suggestedFilename
             completionHandler(Self.uniqueURL(in: directory, named: name))
         }
 

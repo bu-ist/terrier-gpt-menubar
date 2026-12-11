@@ -10,7 +10,7 @@ url="terriergpt://run?recipe=$recipe"
 [[ -n "$2" ]] && url+="&input=${2:A}"
 marker=$(mktemp); trap 'rm -f "$marker"' EXIT
 open -g "$url"
-echo "Started $recipe — confirm in the dialog; progress is in the TerrierGPT panel." >&2
+echo "Started $recipe — confirm in the dialog; progress is in the TerrierChat panel." >&2
 for _ in {1..1800}; do   # up to 30 min
   summary=$(find "$RUNS" -name run.json -newer "$marker" 2>/dev/null | head -1)
   if [[ -n "$summary" ]]; then

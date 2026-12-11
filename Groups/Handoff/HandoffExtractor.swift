@@ -1,6 +1,6 @@
 import Foundation
 
-/// The raw material read off the TerrierGPT page for a handoff.
+/// The raw material read off the TerrierChat page for a handoff.
 nonisolated struct HandoffSources: Decodable, Equatable {
     var selection: String
     /// Text of every `<pre>` block on the page, in document order.
@@ -15,7 +15,7 @@ nonisolated struct HandoffSources: Decodable, Equatable {
     var lastUserMessage: String? = nil
 }
 
-/// Finds the JSON a TerrierGPT answer is carrying.
+/// Finds the JSON a TerrierChat answer is carrying.
 ///
 /// The model is asked to end its answer with a fenced ```json block that follows a contract
 /// (`kb-gap-verdict`, …). This picks that block out of what the page shows. Pure and

@@ -1,16 +1,16 @@
-# TerrierGPT Menu Bar App
+# TerrierChat Menu Bar App
 
 Developed by bmatute@bu.edu for BU-IST-CTS.
 Author: Brian Matute Diaz.
 
-A macOS menu-bar shell around [TerrierGPT](https://terriergpt.bu.edu) (campus) and
-[TerrierGPT Test](https://test.terrierchat-nonprod.bu.edu/) (AIDA; `test.terriergpt-nonprod.bu.edu` redirects here) — the chat, plus the two
+A macOS menu-bar shell around [TerrierChat](https://terriergpt.bu.edu) (campus) and
+[TerrierChat Test](https://test.terrierchat-nonprod.bu.edu/) (AIDA; `test.terriergpt-nonprod.bu.edu` redirects here) — the chat, plus the two
 things a browser tab can't do: pull in what you're looking at elsewhere on the Mac, and put the
 answer somewhere it still exists tomorrow.
 
 ## What it does
 
-- Lives in the menu bar (sparkles icon); click for the full TerrierGPT interface
+- Lives in the menu bar (sparkles icon); click for the full TerrierChat interface
 - **Prod | Test toggle** in the panel header (persists). Test is
   `https://test.terrierchat-nonprod.bu.edu/` — use it for CTS Ticket Search Desk / KB Desk / Morning Brief.
   An amber **TEST** badge shows whenever you are not on campus prod.
@@ -21,10 +21,10 @@ answer somewhere it still exists tomorrow.
   (never sends — you hit Send in the mail app)
 - **Saved prompts** (Draft a KB, Ticket update, Client reply, …) next to Copy prompt
 - **⌥Space** global hotkey to summon the panel; optional watch on a Reminders list named
-  *TerrierGPT* that turns new items into prompts
+  *TerrierChat* that turns new items into prompts
 - **Open ticket from clipboard** — paste an INC/RITM/… number, open it on
   `bu.service-now.com`, then capture the tab
-- **Services menu** entries (*Ask / Summarize / Explain with TerrierGPT*) in every app that can
+- **Services menu** entries (*Ask / Summarize / Explain with TerrierChat*) in every app that can
   put text on a pasteboard
 - **Shortcuts & Spotlight** actions via App Intents
 - External links open in your default browser; BU/SSO navigation stays in the panel
@@ -50,7 +50,7 @@ entirely.
 
 ## Safari extension
 
-The app carries **TerrierGPT Companion** for Safari as an app extension (`SafariExtension/`). Its web
+The app carries **TerrierChat Companion** for Safari as an app extension (`SafariExtension/`). Its web
 half is the Chrome companion (`../terrier-gpt-companion`) built for Safari: the panel docks inside
 the tab because Safari has no side panel. `SafariWebExtensionHandler` replaces the Chrome native host
 for Safari and writes the same handoff envelopes, `latest.json`, and inbox drops, and serves
@@ -63,18 +63,18 @@ CTS Recipes' `browser-actions.json`. The extension is sandboxed with one excepti
   the companion cloned next to this repo (`TERRIERGPT_COMPANION_DIR` overrides the path).
 - Work here only for the native side: `SafariExtension/Sources`, signing, and entitlements.
 - Bridge tests without Safari: `Scripts/tests/test-safari-handler.sh`.
-- Turn it on: Safari → Settings → Extensions → TerrierGPT Companion. Debug builds that aren't
+- Turn it on: Safari → Settings → Extensions → TerrierChat Companion. Debug builds that aren't
   distributed through the App Store also need Develop → *Allow Unsigned Extensions*.
 
 ## Integrations, and why each one works the way it does
 
 | Target | Mechanism | Why |
 |---|---|---|
-| Safari, Chrome, Edge, Brave, Arc, Dia, Vivaldi, Opera, Orion, Safari TP | AppleScript, and the companion when it is connected | AppleScript reads the tab title, URL, selection, or full-page text. Chrome, Edge, Brave, Vivaldi, and Arc ask the TerrierGPT Companion extension first, which can read a ServiceNow form, and use AppleScript when that bridge is down |
+| Safari, Chrome, Edge, Brave, Arc, Dia, Vivaldi, Opera, Orion, Safari TP | AppleScript, and the companion when it is connected | AppleScript reads the tab title, URL, selection, or full-page text. Chrome, Edge, Brave, Vivaldi, and Arc ask the TerrierChat Companion extension first, which can read a ServiceNow form, and use AppleScript when that bridge is down |
 | Mail / Outlook | AppleScript | Capture the selected message; open a reply or new-message **draft** only (never Send) |
 | Finder | AppleScript | Same |
 | Notes | AppleScript | Notes has no public framework API |
-| Reminders | **EventKit** | File-out plus an optional watch on a list named *TerrierGPT* that queues prompts |
+| Reminders | **EventKit** | File-out plus an optional watch on a list named *TerrierChat* that queues prompts |
 | Calendar | **EventKit** | Same |
 | ServiceNow / TECTools tabs | Capture + chip label | Host detection labels the chip and suggests a triage instruction; writes stay in the Companion |
 | Any app with selectable text | **Services menu** | No scripting, no Automation permission, works everywhere |
@@ -129,7 +129,7 @@ Events under the hardened runtime.
 **Hand off** (or ⇧⌘J) asks where the answer should go and does the rest in one click:
 
 1. Writes a Markdown **brief**: what you need the next assistant to do, the question you asked
-   TerrierGPT, the context you captured (if included), TerrierGPT's full answer (or your
+   TerrierChat, the context you captured (if included), TerrierChat's full answer (or your
    selection), its JSON block when it has one, and the conversation title, link, and time.
 2. Puts the brief on the clipboard and saves it next to the JSON envelope in the handoffs
    folder (`<stamp>-….md` and `latest.md`; `latest.json` is still written for recipes).
@@ -138,21 +138,21 @@ Events under the hardened runtime.
    brief prefilled through `?q=` when it's under 6,000 characters; otherwise, and always for
    Gemini, paste with ⌘V.
 
-The picker has a *What should it do?* field (empty means "pick up where TerrierGPT left off")
+The picker has a *What should it do?* field (empty means "pick up where TerrierChat left off")
 with one-click suggestions: Fact-check, Go deeper, Draft a reply, Summarize. The last
 assistant you chose is remembered and answers to ↩.
 
 ## Recipes moved to CTS Recipes
 
 Skill chains, schedules, run history, and the inbox now live in **CTS Recipes**, a separate
-macOS app (`../cts-recipes`). That keeps TerrierGPT Menu open to everyone at BU, not just CTS.
+macOS app (`../cts-recipes`). That keeps TerrierChat Menu open to everyone at BU, not just CTS.
 The two apps work together through links and a shared handoffs folder:
 
 | From | To | How |
 |---|---|---|
-| CTS Recipes | TerrierGPT | `terriergpt://ask?prompt=…&instance=nonprod`: switches instance, copies the prompt, shows the panel, focuses the chat |
-| CTS Recipes | TerrierGPT's answer | `terriergpt://handoff?contract=…` or `?text=1`; CTS Recipes then reads `handoffs/latest.json` |
-| TerrierGPT | CTS Recipes | **⋯ ▸ Automation ▸ Send answer to CTS Recipes**: drops the answer into the shared inbox and wakes CTS Recipes with `ctsrecipes://inbox` |
+| CTS Recipes | TerrierChat | `terriergpt://ask?prompt=…&instance=nonprod`: switches instance, copies the prompt, shows the panel, focuses the chat |
+| CTS Recipes | TerrierChat's answer | `terriergpt://handoff?contract=…` or `?text=1`; CTS Recipes then reads `handoffs/latest.json` |
+| TerrierChat | CTS Recipes | **⋯ ▸ Automation ▸ Send answer to CTS Recipes**: drops the answer into the shared inbox and wakes CTS Recipes with `ctsrecipes://inbox` |
 | Old links | CTS Recipes | `terriergpt://run?recipe=…` and `terriergpt://inbox` forward to `ctsrecipes://`, so existing Shortcuts and scripts keep working |
 
 Shared code is compiled into both apps from this repo rather than copied:
@@ -161,13 +161,13 @@ Shared code is compiled into both apps from this repo rather than copied:
 
 ## Handoffs to scripts and agents (phase 1)
 
-A TerrierGPT answer can end in a fenced ```json block that follows a contract from
+A TerrierChat answer can end in a fenced ```json block that follows a contract from
 `cts-ai-working-group/docs/contracts/` (`kb-gap-verdict`, …). **Handoff** pulls that block out
 and writes it to a file that Claude, Grok, or a script can pick up — no copy and paste.
 
 1. **⋯ ▸ Automation ▸ Copy JSON request ▸ *contract*** puts the instruction (schema included) on the
    clipboard. Paste it at the end of your prompt.
-2. After TerrierGPT answers, trigger a handoff (see below). The app reads the selection if
+2. After TerrierChat answers, trigger a handoff (see below). The app reads the selection if
    there is one, otherwise the newest `<pre>` block, otherwise the page text, checks the
    payload against the schema, and writes:
 
@@ -185,7 +185,7 @@ and writes it to a file that Claude, Grok, or a script can pick up — no copy a
 ```
 
 A payload that fails the check is still written, with the problems listed under `issues`, so
-you can see what TerrierGPT got wrong. The downstream agent decides whether to refuse it.
+you can see what TerrierChat got wrong. The downstream agent decides whether to refuse it.
 The contracts folder can be moved with
 `defaults write com.brianmatute.TerrierGPTMenu ContractsDirectory <path>`.
 
@@ -197,8 +197,8 @@ Test scripts are in `Scripts/handoff/`.
 | Trigger | How | Returns |
 |---|---|---|
 | Panel menu | **⋯ ▸ Automation ▸ Save answer as JSON** | Toast + file |
-| Shortcuts | Action *Export TerrierGPT Answer as Handoff* (Contract, Return: envelope / payload / path) | The value directly |
-| Shell via Shortcuts | `Scripts/handoff/shortcut.sh` (needs a shortcut named *TerrierGPT Handoff* wrapping that action) | stdout |
+| Shortcuts | Action *Export TerrierChat Answer as Handoff* (Contract, Return: envelope / payload / path) | The value directly |
+| Shell via Shortcuts | `Scripts/handoff/shortcut.sh` (needs a shortcut named *TerrierChat Handoff* wrapping that action) | stdout |
 | JXA | `osascript -l JavaScript Scripts/handoff/handoff-jxa.js` (same shortcut) | The value directly |
 | URL scheme | `open -g "terriergpt://handoff?contract=kb-gap-verdict&copy=1"`, or `Scripts/handoff/url.sh kb-gap-verdict`. Works the same from Raycast or a Shortcut's *Open URL* | `latest.json` |
 | AppleScript | `osascript Scripts/handoff/handoff.applescript kb-gap-verdict` (runs `open location`) | `latest.json`, returned by the script |
@@ -207,7 +207,7 @@ Test scripts are in `Scripts/handoff/`.
 End-to-end check, headless and read-only:
 `Scripts/handoff/url.sh kb-gap-verdict | Scripts/handoff/pipe.sh claude` (or `grok`).
 
-**Ticket Search Desk (CTS):** after TerrierGPT emits `ticket-search-report`, run the
+**Ticket Search Desk (CTS):** after TerrierChat emits `ticket-search-report`, run the
 `ticket-search-html` recipe in CTS Recipes or
 `Scripts/handoff/ticket-search-html.sh` against `handoffs/latest.json`. That fills the WG
 `servicenow-search-report` HTML template into `~/Downloads`. Same pattern as KB Desk, different
@@ -215,7 +215,7 @@ contract. Presentation notes live in the WG clone:
 `docs/orchestration/examples/handoff-ticket-search.md`.
 
 The panel has to have been opened on the conversation. The web view is what gets read, and a
-closed-and-dismantled panel has no page, which gives the error *TerrierGPT isn't open*.
+closed-and-dismantled panel has no page, which gives the error *TerrierChat isn't open*.
 
 ### JSON by default, and answers without it
 
@@ -233,7 +233,7 @@ in the answer. `terriergpt://handoff?strict=1` (or the intent with
 *Use the answer text* off) keeps the old JSON-or-nothing behaviour.
 
 **To get JSON in every answer**, use **⋯ ▸ Automation ▸ Copy standing
-instruction** and paste it into your agent's *Instructions* in the TerrierGPT Agent Builder. Each
+instruction** and paste it into your agent's *Instructions* in the TerrierChat Agent Builder. Each
 answer then ends in a `terriergpt-answer` block (title, summary, key points, action items,
 entities, sources, open questions, suggested next step). It defers to a skill's own block, so
 an agent running `kb-gap-check` still emits only `kb-gap-verdict`.
@@ -245,13 +245,13 @@ The example recipe `answer-to-claude` takes any `terriergpt-answer` and has Clau
 next step.
 
 "Newest assistant message" is a best guess from common chat markup
-(`[data-message-author-role="assistant"]`, `.agent-turn`, `.markdown`). If TerrierGPT's
+(`[data-message-author-role="assistant"]`, `.agent-turn`, `.markdown`). If TerrierChat's
 markup matches none of them, the fallback uses the page text instead. It still works, just
 with more noise.
 
 ## Chains, inbox, and history
 
-They moved to CTS Recipes; see its README. TerrierGPT Menu still writes the handoff files those
+They moved to CTS Recipes; see its README. TerrierChat Menu still writes the handoff files those
 features read.
 
 ## Bugs fixed in this pass
@@ -303,14 +303,14 @@ features read.
 | Job | Where |
 |---|---|
 | Capture Mac context, panel chat, Notes / Reminders / Calendar / email **drafts** | This menu-bar app |
-| Read ServiceNow DOM, Post reply / work note (with your click) | TerrierGPT Companion |
+| Read ServiceNow DOM, Post reply / work note (with your click) | TerrierChat Companion |
 | Skill chains, inbox, `browser-actions.json` | CTS Recipes |
 
 ## Proposed next steps
 
 Still open (lower priority — intentionally not in this app):
 
-1. **Quick Look–style transient panel** for the Services entries, so *Ask TerrierGPT* on selected
+1. **Quick Look–style transient panel** for the Services entries, so *Ask TerrierChat* on selected
    text can answer inline without opening the full panel.
 2. **Messages capture**, if Mail/Outlook aren't enough for a given workflow.
 3. **A `.sdef` scripting dictionary** — only if an existing AppleScript-only workflow needs it;
@@ -336,7 +336,7 @@ Still open (lower priority — intentionally not in this app):
 4. Choose **My Mac** as the run destination.
 5. Press **Run** (⌘R).
 
-The app appears in the menu bar (not the Dock). Click the sparkles icon to open TerrierGPT.
+The app appears in the menu bar (not the Dock). Click the sparkles icon to open TerrierChat.
 
 > Services menu entries can take a moment to appear in other apps the first time. The app calls
 > `NSUpdateDynamicServices()` at launch to hurry that along; logging out and back in is the
@@ -357,7 +357,7 @@ empty `DEVELOPMENT_TEAM` and includes your gitignored `Config/Local.xcconfig` wh
 The app and the Safari extension must sign with the same team. If Xcode says your certificate is
 revoked or expired, make a new one: Xcode → Settings → Accounts → Manage Certificates → + Apple Development.
 
-There are no API keys or server secrets in this project: it only loads the public TerrierGPT
+There are no API keys or server secrets in this project: it only loads the public TerrierChat
 website and talks to apps already on your Mac.
 
 ## Project layout
@@ -375,7 +375,7 @@ TerrierGPTMenu/
 │   │   ├── SiteKind.swift                # ServiceNow / TECTools detection + ticket URLs
 │   │   ├── PromptLibrary.swift           # Saved instructions
 │   │   ├── GlobalHotKey.swift            # ⌥Space summons the panel
-│   │   ├── ReminderPromptWatcher.swift   # TerrierGPT Reminders list → prompt
+│   │   ├── ReminderPromptWatcher.swift   # TerrierChat Reminders list → prompt
 │   │   ├── CapturedContext.swift         # Capture model + prompt composition
 │   │   ├── CaptureCoordinator.swift      # Capture/file state machine, toasts
 │   │   └── FrontmostAppTracker.swift     # "Which app was I in before this panel opened?"
@@ -408,5 +408,5 @@ TerrierGPTMenu/
 
 ## License / sharing
 
-Share freely with teammates. TerrierGPT itself is Boston University's service; this app is only
+Share freely with teammates. TerrierChat itself is Boston University's service; this app is only
 a native shell around the public web UI.

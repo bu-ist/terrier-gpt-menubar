@@ -34,7 +34,7 @@ nonisolated struct CapturedContext: Identifiable, Equatable, Hashable {
             case .browser(let app): return app
             case .finder: return "Finder"
             case .clipboard: return "Clipboard"
-            case .answer: return "TerrierGPT"
+            case .answer: return "TerrierChat"
             case .mail: return "Mail"
             case .outlook: return "Outlook"
             case .site: return "Site"

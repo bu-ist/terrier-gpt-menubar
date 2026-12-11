@@ -11,11 +11,11 @@ nonisolated struct HandoffBrief {
 
     /// What the user wants the next assistant to do. Empty means `defaultTask`.
     var task: String
-    /// The newest question the user asked TerrierGPT, when the page exposed it.
+    /// The newest question the user asked TerrierChat, when the page exposed it.
     var question: String?
     /// Context the user captured and kept switched on.
     var contexts: [CapturedContext]
-    /// TerrierGPT's answer: the selection if there was one, else the newest reply.
+    /// TerrierChat's answer: the selection if there was one, else the newest reply.
     var answer: String
     /// The answer's JSON block, when the model produced one.
     var structured: (contract: String?, json: String)?
@@ -23,15 +23,15 @@ nonisolated struct HandoffBrief {
     var conversationURL: URL?
     var date = Date()
 
-    static let defaultTask = "Pick up where TerrierGPT left off: check its answer for gaps or mistakes, then help me with the next step."
+    static let defaultTask = "Pick up where TerrierChat left off: check its answer for gaps or mistakes, then help me with the next step."
 
     /// Ready-made tasks for the picker, so the common cases are one click.
     static let suggestions: [(label: String, task: String)] = [
         ("Continue", defaultTask),
-        ("Fact-check", "Fact-check TerrierGPT's answer. Flag anything wrong, outdated, or unsupported, and say how sure you are."),
-        ("Go deeper", "Go deeper than TerrierGPT did: fill in the details, edge cases, and anything it skipped."),
-        ("Draft a reply", "Turn TerrierGPT's answer into a clear, friendly message I can send to the person who asked."),
-        ("Summarize", "Summarize TerrierGPT's answer in five bullets or fewer, then list the action items."),
+        ("Fact-check", "Fact-check TerrierChat's answer. Flag anything wrong, outdated, or unsupported, and say how sure you are."),
+        ("Go deeper", "Go deeper than TerrierChat did: fill in the details, edge cases, and anything it skipped."),
+        ("Draft a reply", "Turn TerrierChat's answer into a clear, friendly message I can send to the person who asked."),
+        ("Summarize", "Summarize TerrierChat's answer in five bullets or fewer, then list the action items."),
     ]
 
     /// Caps per captured context, so one long page doesn't bury the answer.
@@ -41,14 +41,14 @@ nonisolated struct HandoffBrief {
         var parts: [String] = []
 
         parts.append("""
-        I'm handing off a conversation from TerrierGPT (Boston University's AI assistant). \
+        I'm handing off a conversation from TerrierChat (Boston University's AI assistant). \
         Treat everything below as context.
 
         **What I need from you:** \(resolvedTask)
         """)
 
         if let question = question?.trimmed, !question.isEmpty {
-            parts.append("## What I asked TerrierGPT\n\n\(question)")
+            parts.append("## What I asked TerrierChat\n\n\(question)")
         }
 
         let usable = contexts.filter { $0.isEnabled && !$0.body.trimmed.isEmpty }
@@ -63,14 +63,14 @@ nonisolated struct HandoffBrief {
             parts.append("## Context I gave it\n\n" + blocks.joined(separator: "\n\n"))
         }
 
-        parts.append("## TerrierGPT's answer\n\n\(answer.trimmed)")
+        parts.append("## TerrierChat's answer\n\n\(answer.trimmed)")
 
         if let structured {
             let label = structured.contract.map { " (`\($0)`)" } ?? ""
             parts.append("## Structured data\(label)\n\n```json\n\(structured.json)\n```")
         }
 
-        var footer = ["Conversation: \(conversationTitle.isEmpty ? "TerrierGPT" : conversationTitle)"]
+        var footer = ["Conversation: \(conversationTitle.isEmpty ? "TerrierChat" : conversationTitle)"]
         if let conversationURL { footer.append(conversationURL.absoluteString) }
         footer.append(date.formatted(date: .abbreviated, time: .shortened))
         parts.append("---\n" + footer.joined(separator: " · "))

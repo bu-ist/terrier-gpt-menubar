@@ -3,7 +3,7 @@ import EventKit
 import Combine
 import OSLog
 
-/// Watches a Reminders list named "TerrierGPT" and turns each new incomplete item into a
+/// Watches a Reminders list named "TerrierChat" and turns each new incomplete item into a
 /// queued prompt in the panel.
 ///
 /// Round-trip for the file-out path: capture → Reminders is already built; this closes the
@@ -15,7 +15,7 @@ final class ReminderPromptWatcher: ObservableObject {
 
     static let shared = ReminderPromptWatcher()
 
-    static let listName = "TerrierGPT"
+    static let listName = "TerrierChat"
     private static let processedURLScheme = "terriergpt-queued"
 
     @Published private(set) var isEnabled: Bool = UserDefaults.standard.bool(forKey: Keys.enabled)

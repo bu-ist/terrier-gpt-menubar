@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Chrome native-messaging host for TerrierGPT Companion.
+"""Chrome native-messaging host for TerrierChat Companion.
 
 Chrome starts this process and speaks length-prefixed JSON on stdin/stdout.
 The host writes the same handoff envelope the menu-bar app writes, asks the

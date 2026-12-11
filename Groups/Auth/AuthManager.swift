@@ -7,17 +7,17 @@ import AppKit
 enum SessionPhase: Equatable {
     /// Waiting for the first navigation result.
     case loading
-    /// On TerrierGPT (or cleared) without an active app session.
+    /// On TerrierChat (or cleared) without an active app session.
     case signedOut
     /// Microsoft / BU SSO intermediate pages.
     case authenticating
-    /// Settled on the TerrierGPT app host after login.
+    /// Settled on the TerrierChat app host after login.
     case signedIn
     /// The last main-frame load failed at the network level (offline, VPN, DNS, server down).
     case unreachable
 }
 
-/// Which TerrierGPT host the panel loads. Campus prod vs AIDA nonprod (Ticket Search Desk, KB Desk).
+/// Which TerrierChat host the panel loads. Campus prod vs AIDA nonprod (Ticket Search Desk, KB Desk).
 enum TerrierInstance: String, CaseIterable, Identifiable {
     case production
     case nonprod
@@ -163,7 +163,7 @@ final class AuthManager: ObservableObject {
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
             return
         }
-        // Only network failures mean "can't reach TerrierGPT". WebKit's own errors (a load
+        // Only network failures mean "can't reach TerrierChat". WebKit's own errors (a load
         // that turned into a download, a navigation we cancelled by policy) are not outages.
         if nsError.domain == NSURLErrorDomain {
             apply(phase: .unreachable)
@@ -230,7 +230,7 @@ final class AuthManager: ObservableObject {
 
     /// Map a main-frame URL to a session phase.
     ///
-    /// Order matters: classify the TerrierGPT app host before generic SSO query markers
+    /// Order matters: classify the TerrierChat app host before generic SSO query markers
     /// like `client_id=`, which can appear on the app itself and caused false "authenticating".
     static func classify(url: URL) -> SessionPhase {
         let host = (url.host ?? "").lowercased()
@@ -246,7 +246,7 @@ final class AuthManager: ObservableObject {
             return .authenticating
         }
 
-        // 2) TerrierGPT app host (before generic SSO query heuristics)
+        // 2) TerrierChat app host (before generic SSO query heuristics)
         if isTerrierAppHost(host) {
             if pathLooksSignedOut(path) {
                 return .signedOut
@@ -327,7 +327,7 @@ final class AuthManager: ObservableObject {
         return prefixes.contains { joined == $0 || joined.hasPrefix($0 + "/") }
     }
 
-    /// A BU host that is *not* the TerrierGPT app itself — i.e. a campus login hop.
+    /// A BU host that is *not* the TerrierChat app itself — i.e. a campus login hop.
     ///
     /// Named apart from the static `isCampusSSOHost` it wraps; the previous name shadowed the
     /// static one, so which of the two ran at a given call site depended on context.

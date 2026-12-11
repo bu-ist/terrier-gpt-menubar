@@ -55,7 +55,7 @@ struct PanelHeader: View {
                 // tray is scrolled or collapsed.
                 .symbolEffect(.bounce, value: coordinator.contexts.count)
 
-            Text("TerrierGPT")
+            Text("TerrierChat")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
@@ -71,7 +71,7 @@ struct PanelHeader: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(auth.instance == .nonprod ? "TerrierGPT Test" : "TerrierGPT")
+        .accessibilityLabel(auth.instance == .nonprod ? "TerrierChat Test" : "TerrierChat")
     }
 
     private var instanceBinding: Binding<TerrierInstance> {
@@ -249,7 +249,7 @@ struct PanelHeader: View {
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
-                Label("Quit TerrierGPT", systemImage: "power")
+                Label("Quit TerrierChat", systemImage: "power")
             }
             .keyboardShortcut("q", modifiers: .command)
         } label: {

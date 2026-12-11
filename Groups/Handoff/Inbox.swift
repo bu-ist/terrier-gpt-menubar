@@ -1,7 +1,7 @@
 import Foundation
 import OSLog
 
-/// A folder that starts chains on its own. Shared by TerrierGPT Menu (which drops answers
+/// A folder that starts chains on its own. Shared by TerrierChat Menu (which drops answers
 /// here) and CTS Recipes (which watches it and runs the recipe that claims each file).
 ///
 /// Anything that can write a file — a Claude or Grok session, a script, a Shortcut's "Save

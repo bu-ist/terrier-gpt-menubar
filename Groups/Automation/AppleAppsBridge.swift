@@ -14,7 +14,7 @@ nonisolated enum AppleAppsError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessDenied(let app):
-            return "TerrierGPT doesn't have access to \(app)."
+            return "TerrierChat doesn't have access to \(app)."
         case .accessRestricted(let app):
             return "Access to \(app) is restricted on this Mac."
         case .noDefaultList(let app):
@@ -51,7 +51,7 @@ nonisolated enum NotesBridge {
     /// Folder we file everything into, so captures don't scatter through the user's notes.
     /// `nonisolated` so it can be used as a default argument, which is evaluated at the call
     /// site and therefore outside this module's default MainActor isolation.
-    nonisolated static let defaultFolder = "TerrierGPT"
+    nonisolated static let defaultFolder = "TerrierChat"
 
     struct Result {
         let noteID: String

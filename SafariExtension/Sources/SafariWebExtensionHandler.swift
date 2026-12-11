@@ -3,12 +3,12 @@ import Foundation
 import OSLog
 import SafariServices
 
-/// The native side of TerrierGPT Companion in Safari.
+/// The native side of TerrierChat Companion in Safari.
 ///
 /// Chrome starts `terriergpt-host.py` as a native-messaging host. Safari does not start
 /// processes: `browser.runtime.sendNativeMessage` arrives here, in this app extension, one
 /// request and one reply. This speaks the same two operations as the Python host and writes
-/// the same files, so TerrierGPT Menu and CTS Recipes cannot tell which browser sent them:
+/// the same files, so TerrierChat Menu and CTS Recipes cannot tell which browser sent them:
 ///
 /// - `handoff` writes the envelope to `handoffs/`, updates `latest.json`, drops a copy in
 ///   `handoffs/inbox/` when CTS Recipes should run it, then announces it with

@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
-	<!-- The one folder outside the container: where TerrierGPT Menu keeps handoffs and
+	<!-- The one folder outside the container: where TerrierChat Menu keeps handoffs and
 	     CTS Recipes writes browser-actions.json. A temporary exception is fine for a
 	     Developer ID build; it is what an App Store build could not use. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>

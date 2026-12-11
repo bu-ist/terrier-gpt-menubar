@@ -62,7 +62,7 @@ nonisolated enum HandoffStore {
         let url: URL
         /// The envelope as written, pretty-printed.
         let json: String
-        /// Just what TerrierGPT produced, for a consumer that doesn't want the envelope.
+        /// Just what TerrierChat produced, for a consumer that doesn't want the envelope.
         let payloadJSON: String
         let validation: ContractCheck.Result
         /// True when the answer had no JSON block and the app wrapped its text instead.
@@ -72,7 +72,7 @@ nonisolated enum HandoffStore {
     /// Wraps `match` in an envelope and writes it, plus `latest.json`.
     ///
     /// `text` is the answer's prose, when it could be read, so the next agent gets both the
-    /// structure (payload) and what TerrierGPT actually said (text).
+    /// structure (payload) and what TerrierChat actually said (text).
     static func save(
         _ match: HandoffExtractor.Match,
         requestedContract: String?,
@@ -132,7 +132,7 @@ nonisolated enum HandoffStore {
     // MARK: - Envelope plumbing, shared with the chain runner
 
     /// The handoff envelope. Every step of a chain reads and writes this same shape, so a
-    /// step never needs to know whether its input came from TerrierGPT, Claude, or Grok.
+    /// step never needs to know whether its input came from TerrierChat, Claude, or Grok.
     static func makeEnvelope(
         contract: String?,
         source: [String: Any],
@@ -181,7 +181,7 @@ nonisolated enum HandoffStore {
 /// agent (`claude -p --json-schema`, `grok --json-schema`) is where deep validation belongs.
 ///
 /// A failed check doesn't stop the handoff from being written — the envelope records the
-/// issues, so it's visible what TerrierGPT got wrong, and a chain runner can refuse it.
+/// issues, so it's visible what TerrierChat got wrong, and a chain runner can refuse it.
 nonisolated enum ContractCheck {
 
     struct Result {
@@ -255,7 +255,7 @@ nonisolated enum ContractCheck {
     }
 }
 
-/// The instruction that asks TerrierGPT to end its answer with a machine-readable block.
+/// The instruction that asks TerrierChat to end its answer with a machine-readable block.
 nonisolated enum HandoffPrompt {
 
     static func request(for contract: String) -> String {

@@ -64,7 +64,7 @@ nonisolated enum MailBridge {
 
     // MARK: - Drafts (never send)
 
-    /// Opens a reply draft to the selected message, body filled from TerrierGPT's answer.
+    /// Opens a reply draft to the selected message, body filled from TerrierChat's answer.
     static func draftReply(body: String) async throws {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw AppleAppsError.emptyContent }

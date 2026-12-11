@@ -25,7 +25,7 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Ask TerrierGPT</string>
+				<string>Ask TerrierChat</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>askTerrierGPT</string>
@@ -41,7 +41,7 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Summarize with TerrierGPT</string>
+				<string>Summarize with TerrierChat</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>summarizeWithTerrierGPT</string>
@@ -57,7 +57,7 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Explain with TerrierGPT</string>
+				<string>Explain with TerrierChat</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>explainWithTerrierGPT</string>

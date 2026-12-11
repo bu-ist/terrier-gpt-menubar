@@ -2,7 +2,7 @@ import AppIntents
 import AppKit
 import Foundation
 
-/// Shortcuts / Spotlight actions for TerrierGPT Menu.
+/// Shortcuts / Spotlight actions for TerrierChat Menu.
 ///
 /// App Intents rather than a classic AppleScript `.sdef`: intents are typed, show up in
 /// Shortcuts and Spotlight without extra plumbing, and don't require the user to grant
@@ -12,9 +12,9 @@ import Foundation
 // MARK: - Clipboard
 
 struct PrepareClipboardForTerrierGPTIntent: AppIntent {
-    static let title: LocalizedStringResource = "Prepare Clipboard for TerrierGPT"
+    static let title: LocalizedStringResource = "Prepare Clipboard for TerrierChat"
     static let description = IntentDescription(
-        "Wraps the current clipboard text in a ready-to-paste TerrierGPT prompt."
+        "Wraps the current clipboard text in a ready-to-paste TerrierChat prompt."
     )
     static let openAppWhenRun: Bool = false
 
@@ -25,7 +25,7 @@ struct PrepareClipboardForTerrierGPTIntent: AppIntent {
         let result = await MainActor.run { ClipboardPrompt.prepareFromPasteboard(instruction: instruction) }
         switch result {
         case .success(let prompt):
-            return .result(value: prompt, dialog: "Prompt is on the clipboard. Paste into TerrierGPT with ⌘V.")
+            return .result(value: prompt, dialog: "Prompt is on the clipboard. Paste into TerrierChat with ⌘V.")
         case .failure(let error):
             throw error
         }
@@ -35,9 +35,9 @@ struct PrepareClipboardForTerrierGPTIntent: AppIntent {
 // MARK: - Capture from other apps
 
 struct CaptureBrowserPageIntent: AppIntent {
-    static let title: LocalizedStringResource = "Capture Browser Page for TerrierGPT"
+    static let title: LocalizedStringResource = "Capture Browser Page for TerrierChat"
     static let description = IntentDescription(
-        "Reads the frontmost browser tab — title, URL, and any selected text — and builds a TerrierGPT prompt from it.",
+        "Reads the frontmost browser tab — title, URL, and any selected text — and builds a TerrierChat prompt from it.",
         categoryName: "Capture"
     )
     static let openAppWhenRun: Bool = false
@@ -63,9 +63,9 @@ struct CaptureBrowserPageIntent: AppIntent {
 }
 
 struct CaptureFinderSelectionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Capture Finder Selection for TerrierGPT"
+    static let title: LocalizedStringResource = "Capture Finder Selection for TerrierChat"
     static let description = IntentDescription(
-        "Reads the current Finder selection — paths, plus the contents of small text files — into a TerrierGPT prompt.",
+        "Reads the current Finder selection — paths, plus the contents of small text files — into a TerrierChat prompt.",
         categoryName: "Capture"
     )
     static let openAppWhenRun: Bool = false
@@ -90,14 +90,14 @@ struct CaptureFinderSelectionIntent: AppIntent {
 // MARK: - Filing results
 
 struct SaveToNotesIntent: AppIntent {
-    static let title: LocalizedStringResource = "Save Text to TerrierGPT Notes"
+    static let title: LocalizedStringResource = "Save Text to TerrierChat Notes"
     static let description = IntentDescription(
-        "Files text into a note in the TerrierGPT folder in Apple Notes.",
+        "Files text into a note in the TerrierChat folder in Apple Notes.",
         categoryName: "File"
     )
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Title", default: "TerrierGPT")
+    @Parameter(title: "Title", default: "TerrierChat")
     var noteTitle: String
 
     @Parameter(title: "Text", inputOptions: String.IntentInputOptions(multiline: true))
@@ -122,7 +122,7 @@ struct SaveToNotesIntent: AppIntent {
 }
 
 struct CreateReminderIntent: AppIntent {
-    static let title: LocalizedStringResource = "Create Reminder from TerrierGPT"
+    static let title: LocalizedStringResource = "Create Reminder from TerrierChat"
     static let description = IntentDescription(
         "Creates a reminder, optionally with a due date and a specific list.",
         categoryName: "File"
@@ -150,7 +150,7 @@ struct CreateReminderIntent: AppIntent {
 }
 
 struct CreateEventIntent: AppIntent {
-    static let title: LocalizedStringResource = "Create Calendar Event from TerrierGPT"
+    static let title: LocalizedStringResource = "Create Calendar Event from TerrierChat"
     static let description = IntentDescription(
         "Creates a calendar event with the given title, start time, and length.",
         categoryName: "File"
@@ -187,9 +187,9 @@ struct CreateEventIntent: AppIntent {
 // MARK: - Handing off to other agents
 
 struct ExportTerrierGPTHandoffIntent: AppIntent {
-    static let title: LocalizedStringResource = "Export TerrierGPT Answer as Handoff"
+    static let title: LocalizedStringResource = "Export TerrierChat Answer as Handoff"
     static let description = IntentDescription(
-        "Saves the current TerrierGPT answer as a handoff file (latest.json): its JSON block, or its text if it has none. Returns the envelope JSON, ready to pipe into Claude or Grok.",
+        "Saves the current TerrierChat answer as a handoff file (latest.json): its JSON block, or its text if it has none. Returns the envelope JSON, ready to pipe into Claude or Grok.",
         categoryName: "Handoff"
     )
     static let openAppWhenRun: Bool = false
@@ -212,7 +212,7 @@ struct ExportTerrierGPTHandoffIntent: AppIntent {
 
     @Parameter(
         title: "Return",
-        description: "Envelope: the full handoff with provenance and validation. Payload: just the JSON TerrierGPT produced. Path: where the file was saved."
+        description: "Envelope: the full handoff with provenance and validation. Payload: just the JSON TerrierChat produced. Path: where the file was saved."
     )
     var output: HandoffOutput?
 
@@ -257,9 +257,9 @@ enum HandoffOutput: String, AppEnum {
 }
 
 struct CopyHandoffRequestIntent: AppIntent {
-    static let title: LocalizedStringResource = "Copy TerrierGPT JSON Request"
+    static let title: LocalizedStringResource = "Copy TerrierChat JSON Request"
     static let description = IntentDescription(
-        "Returns (and copies) the instruction that makes TerrierGPT end its answer with a JSON block for a contract, schema included.",
+        "Returns (and copies) the instruction that makes TerrierChat end its answer with a JSON block for a contract, schema included.",
         categoryName: "Handoff"
     )
     static let openAppWhenRun: Bool = false
@@ -277,22 +277,22 @@ struct CopyHandoffRequestIntent: AppIntent {
 // MARK: - App control
 
 struct ReloadTerrierGPTIntent: AppIntent {
-    static let title: LocalizedStringResource = "Reload TerrierGPT"
-    static let description = IntentDescription("Reloads the TerrierGPT page in the menu bar window.")
+    static let title: LocalizedStringResource = "Reload TerrierChat"
+    static let description = IntentDescription("Reloads the TerrierChat page in the menu bar window.")
     static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await MainActor.run {
             AuthManager.shared.requestReload()
         }
-        return .result(dialog: "Reloading TerrierGPT.")
+        return .result(dialog: "Reloading TerrierChat.")
     }
 }
 
 struct SignOutTerrierGPTIntent: AppIntent {
-    static let title: LocalizedStringResource = "Sign Out of TerrierGPT"
+    static let title: LocalizedStringResource = "Sign Out of TerrierChat"
     static let description = IntentDescription(
-        "Clears TerrierGPT site data (cookies) and returns to the home page."
+        "Clears TerrierChat site data (cookies) and returns to the home page."
     )
     static let openAppWhenRun: Bool = true
 
@@ -303,8 +303,8 @@ struct SignOutTerrierGPTIntent: AppIntent {
 }
 
 struct OpenTerrierGPTInBrowserIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open TerrierGPT in Browser"
-    static let description = IntentDescription("Opens the current TerrierGPT page in your default browser.")
+    static let title: LocalizedStringResource = "Open TerrierChat in Browser"
+    static let description = IntentDescription("Opens the current TerrierChat page in your default browser.")
     static let openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
@@ -316,8 +316,8 @@ struct OpenTerrierGPTInBrowserIntent: AppIntent {
 }
 
 struct ShowTerrierGPTPanelIntent: AppIntent {
-    static let title: LocalizedStringResource = "Show TerrierGPT Panel"
-    static let description = IntentDescription("Opens the TerrierGPT menu bar panel.")
+    static let title: LocalizedStringResource = "Show TerrierChat Panel"
+    static let description = IntentDescription("Opens the TerrierChat menu bar panel.")
     static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -325,8 +325,8 @@ struct ShowTerrierGPTPanelIntent: AppIntent {
         // Report what actually happened. The previous version always claimed success, even
         // when it hadn't managed to open anything.
         return .result(dialog: opened
-            ? "TerrierGPT is open."
-            : "TerrierGPT is active — click the sparkles icon in the menu bar to open the panel.")
+            ? "TerrierChat is open."
+            : "TerrierChat is active — click the sparkles icon in the menu bar to open the panel.")
     }
 }
 

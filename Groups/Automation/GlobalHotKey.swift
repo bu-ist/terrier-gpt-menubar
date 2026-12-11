@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import OSLog
 
-/// Registers a system-wide hotkey that summons the TerrierGPT panel.
+/// Registers a system-wide hotkey that summons the TerrierChat panel.
 ///
 /// Uses `RegisterEventHotKey` so Accessibility permission is not required (a `CGEventTap`
 /// would). Default is ⌥Space — the same chord many launcher apps use, so the overflow menu

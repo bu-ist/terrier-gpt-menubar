@@ -1,7 +1,7 @@
 import Foundation
 import OSLog
 
-/// The local bridge to the TerrierGPT Companion Chrome extension.
+/// The local bridge to the TerrierChat Companion Chrome extension.
 ///
 /// Launch installs a native-messaging host for the Chromium browsers that are
 /// already on this Mac. The host writes handoff files itself. This type is the
@@ -159,7 +159,7 @@ nonisolated enum CompanionBridge {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let manifest: [String: Any] = [
             "name": hostName,
-            "description": "TerrierGPT Companion bridge",
+            "description": "TerrierChat Companion bridge",
             "path": executable.path,
             "type": "stdio",
             "allowed_origins": ["chrome-extension://\(extensionID)/"],

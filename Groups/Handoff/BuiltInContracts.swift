@@ -2,7 +2,7 @@ import Foundation
 
 /// Contracts the app owns, for answers that don't come from a working-group skill.
 ///
-/// `terriergpt-answer` is the default handoff for *any* TerrierGPT answer:
+/// `terriergpt-answer` is the default handoff for *any* TerrierChat answer:
 ///   • With the standing instruction pasted into an agent's Instructions, every answer ends in
 ///     a `terriergpt-answer` block — structure the next agent can use (summary, action items,
 ///     entities…), while the prose stays in the answer.
@@ -52,7 +52,7 @@ nonisolated enum BuiltInContracts {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "$id": "terriergpt-answer.schema.json",
       "title": "terriergpt-answer",
-      "description": "Default handoff block at the end of any TerrierGPT answer, so the TerrierGPTMenu app can pass it to Claude, Grok, or a script. The prose answer stays above the block; the block carries structure. When an answer has no block, the app wraps its text in this contract with generated_by: app-fallback.",
+      "description": "Default handoff block at the end of any TerrierChat answer, so the TerrierGPTMenu app can pass it to Claude, Grok, or a script. The prose answer stays above the block; the block carries structure. When an answer has no block, the app wraps its text in this contract with generated_by: app-fallback.",
       "type": "object",
       "additionalProperties": false,
       "required": ["contract", "version"],
@@ -99,7 +99,7 @@ nonisolated enum BuiltInContracts {
 
     // MARK: - Standing instruction
 
-    /// Paste once into a TerrierGPT agent's Instructions (Agent Builder), and every answer from
+    /// Paste once into a TerrierChat agent's Instructions (Agent Builder), and every answer from
     /// that agent ends in a handoff block — no per-prompt request needed.
     ///
     /// It defers to a skill's own contract (`kb-gap-verdict`, …), so it can sit in an agent
