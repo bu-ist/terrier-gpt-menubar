@@ -126,6 +126,14 @@ nonisolated struct CapturedContext: Identifiable, Equatable, Hashable {
     }
 }
 
+extension TicketRef {
+    /// A login redirect or a tab switch can happen while the new record loads.
+    nonisolated func matches(_ context: CapturedContext) -> Bool {
+        guard context.url?.host?.lowercased() == Self.productionHost else { return false }
+        return (Self.parse(context.title) ?? Self.parse(context.body)) == self
+    }
+}
+
 // MARK: - Prompt composition
 
 nonisolated enum PromptComposer {
@@ -135,6 +143,10 @@ nonisolated enum PromptComposer {
     /// Kept in English to match the rest of the UI. `ClipboardPrompt` used to hard-code a
     /// Spanish instruction, which produced Spanish answers for an English-language app.
     static let defaultInstruction = "Help me with the following content."
+
+    static func suggestedInstruction(for contexts: [CapturedContext]) -> String {
+        contexts.lazy.filter(\.isEnabled).compactMap(\.siteKind.suggestedInstruction).first ?? defaultInstruction
+    }
 
     /// Builds the final prompt from an instruction plus whichever captures are switched on.
     static func compose(instruction: String, contexts: [CapturedContext]) -> String {

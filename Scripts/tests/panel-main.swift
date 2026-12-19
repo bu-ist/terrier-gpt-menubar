@@ -1,0 +1,95 @@
+import AppKit
+import Foundation
+import WebKit
+
+@main
+struct PanelTests {
+    static func main() async throws {
+        _ = NSApplication.shared
+        try await checkAnswers()
+        checkCaptures()
+        checkScheduling()
+        print("All panel tests passed.")
+    }
+
+    static func checkAnswers() async throws {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 600, height: 720), configuration: config)
+        func snapshot(_ html: String) async throws -> HandoffSources {
+            let result = try await view.callAsyncJavaScript("""
+                document.body.innerHTML = html;
+                const selected = document.querySelector('mark');
+                window.getSelection().removeAllRanges();
+                if (selected) window.getSelection().selectAllChildren(selected);
+                return \(ChatPage.snapshot);
+                """, arguments: ["html": html], in: nil, contentWorld: .page)
+            guard let raw = result as? String else { fatalError("No WebKit snapshot") }
+            return try JSONDecoder().decode(HandoffSources.self, from: Data(raw.utf8))
+        }
+
+        let history = """
+        <div data-message-author-role="assistant"><pre>{"contract":"old"}</pre></div>
+        <div data-message-author-role="user"><span class="markdown">New question</span></div>
+        """
+        let pending = try await snapshot(history)
+        precondition(pending.answer.isEmpty && pending.blocks.isEmpty)
+        let waiting = try await snapshot(history + "<div class='agent-turn'></div>")
+        precondition(waiting.answer.isEmpty)
+        let latest = try await snapshot(history + "<div class='agent-turn'>Latest answer</div>")
+        precondition(latest.answer == "Latest answer" && latest.lastUserMessage == "New question")
+        precondition(HandoffExtractor.extract(from: latest, contract: nil) == nil)
+        precondition(HandoffExtractor.extract(from: latest, contract: "old") == nil)
+        let libreChat = try await snapshot("""
+            <div data-testid="user-message"><span class="markdown">Question</span></div>
+            <div data-testid="assistant-message">Answer</div>
+            """)
+        precondition(libreChat.lastUserMessage == "Question" && libreChat.answer == "Answer")
+        let empty = try await snapshot("<main>Welcome to TerrierChat</main>")
+        precondition(empty.answer.isEmpty)
+        let selected = try await snapshot("<mark>My selection</mark>" + history)
+        precondition(selected.answer == "My selection" && selected.lastUserMessage == nil)
+        precondition(HandoffExtractor.extract(from: selected, contract: nil) == nil)
+        let code = try await snapshot("""
+            <main><div class="markdown">Run this:<pre>sw_vers</pre>
+            <pre>{"contract":"current","value":12}</pre></div></main>
+            """)
+        guard let match = HandoffExtractor.extract(from: code, contract: "current"),
+              let prose = code.prose(for: match) else { fatalError("Missing JSON or prose") }
+        precondition(match.origin == .codeBlock && prose.contains("sw_vers") && !prose.contains("current"))
+        print("ok    WebKit: selected text, latest reply, pending turns, JSON scope and code samples")
+    }
+
+    static func checkCaptures() {
+        let ticket = TicketRef.parse("INC1234567")!
+        var capture = CapturedContext(source: .browser(app: "Safari"), title: ticket.number,
+                                      url: ticket.openURL(), body: "Ticket details")
+        precondition(ticket.matches(capture))
+        precondition(PromptComposer.suggestedInstruction(for: [capture]) == SiteKind.serviceNow.suggestedInstruction)
+        capture.isEnabled = false
+        precondition(PromptComposer.suggestedInstruction(for: [capture]) == PromptComposer.defaultInstruction)
+        capture.title = "INC12345678"
+        precondition(!ticket.matches(capture))
+        capture.title = ticket.number
+        capture.url = URL(string: "https://example.org/")
+        precondition(!ticket.matches(capture))
+        print("ok    Captures: ticket number, browser host and excluded site instructions")
+    }
+
+    static func checkScheduling() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let iso = ISO8601DateFormatter()
+        for (start, expected) in [
+            ("2025-01-01T17:08:51Z", "2025-01-01T17:15:00Z"),
+            ("2025-01-01T17:15:00Z", "2025-01-01T17:30:00Z"),
+            ("2025-01-02T04:59:59Z", "2025-01-02T05:00:00Z"),
+            ("2025-03-09T06:59:59Z", "2025-03-09T07:00:00Z"),
+            ("2025-11-02T05:59:59Z", "2025-11-02T06:00:00Z")
+        ] {
+            let actual = iso.date(from: start)!.nextQuarterHour(in: calendar)
+            precondition(iso.string(from: actual) == expected, "Unexpected next quarter hour for \(start)")
+        }
+        print("ok    Scheduling: seconds, exact quarter, midnight and both daylight saving transitions")
+    }
+}

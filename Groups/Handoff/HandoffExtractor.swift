@@ -3,16 +3,24 @@ import Foundation
 /// The raw material read off the TerrierChat page for a handoff.
 nonisolated struct HandoffSources: Decodable, Equatable {
     var selection: String
-    /// Text of every `<pre>` block on the page, in document order.
+    /// Code blocks in the latest reply, in document order.
     var blocks: [String]
-    /// Readable page text, the tail end if the page is long.
+    /// Rendered text of that same reply, never the entire conversation.
     var text: String
-    /// Best guess at the newest assistant message, and the same without its code blocks.
-    /// `nil` when no known message container was on the page.
-    var lastMessage: String? = nil
-    var lastMessageProse: String? = nil
-    /// Best guess at the newest thing the user asked. `nil` when the page doesn't mark it.
     var lastUserMessage: String? = nil
+
+    var answer: String { selection.isEmpty ? text : selection }
+
+    /// Only omit the JSON that will be included separately. Keep commands and code examples.
+    func prose(for match: HandoffExtractor.Match) -> String? {
+        guard match.origin != .selection else { return nil }
+        var result = text
+        if let block = match.standaloneBlock, let range = result.range(of: block, options: .backwards) {
+            result.removeSubrange(range)
+        }
+        result = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? nil : result
+    }
 }
 
 /// Finds the JSON a TerrierChat answer is carrying.
@@ -36,14 +44,15 @@ nonisolated enum HandoffExtractor {
         /// The payload's `contract` field, when it has one.
         let contract: String?
         let origin: Origin
+        var standaloneBlock: String? = nil
     }
 
     /// Picks the payload to hand off.
     ///
     /// Search order:
     ///   1. The selection, if the user made one — an explicit choice beats any heuristic.
-    ///   2. Code blocks, newest (lowest on the page) first.
-    ///   3. The page text, newest first, for renderers that don't use `<pre>`.
+    ///   2. Code blocks in the reply, newest first.
+    ///   3. The reply text, newest first, for renderers that don't use `<pre>`.
     ///
     /// With `contract` set, only a payload whose `contract` field equals it counts. Without
     /// one, a payload that names *any* contract wins over a bare JSON block, and a bare block
@@ -87,11 +96,10 @@ nonisolated enum HandoffExtractor {
                 // Nor is the standing instruction's template, if someone pasted it into a chat.
                 if let object, isTemplate(object) { continue }
                 let named = object?["contract"] as? String
-                if let contract {
-                    if named == contract { return Match(payload: value, contract: named, origin: origin) }
-                } else if named != nil || allowUntyped {
-                    return Match(payload: value, contract: named, origin: origin)
-                }
+                if let contract, named != contract { continue }
+                guard named != nil || allowUntyped else { continue }
+                let standalone = origin == .codeBlock && parse(text) != nil
+                return Match(payload: value, contract: named, origin: origin, standaloneBlock: standalone ? text : nil)
             }
         }
         return nil

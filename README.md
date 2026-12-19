@@ -11,7 +11,7 @@ answer somewhere it still exists tomorrow.
 ## What it does
 
 - Lives in the menu bar (sparkles icon); click for the full TerrierChat interface
-- **Prod | Test toggle** in the panel header (persists). Test is
+- **Production | Test** under **⋯ → TerrierChat environment** (remembered between launches). Test is
   `https://test.terrierchat-nonprod.bu.edu/` — use it for CTS Ticket Search Desk / KB Desk / Morning Brief.
   An amber **TEST** badge shows whenever you are not on campus prod.
 - **Capture context** from the frontmost browser tab (selection or full page), Mail / Outlook
@@ -19,11 +19,12 @@ answer somewhere it still exists tomorrow.
   one shows up as a chip you can switch in or out of the prompt
 - **File answers out** to Apple Notes, Reminders, Calendar, or a **Mail / Outlook draft**
   (never sends — you hit Send in the mail app)
-- **Saved prompts** (Draft a KB, Ticket update, Client reply, …) next to Copy prompt
+- **Instructions** (Draft a knowledge base article, Write a ServiceNow work note, Draft a client reply) next to Copy prompt
 - **⌥Space** global hotkey to summon the panel; optional watch on a Reminders list named
   *TerrierChat* that turns new items into prompts
-- **Open ticket from clipboard** — paste an INC/RITM/… number, open it on
-  `bu.service-now.com`, then capture the tab
+- **Open and capture ticket from clipboard**: copy a ticket number, then choose this action.
+  It opens `bu.service-now.com` in the default browser and checks the tab's host and record
+  number before adding a capture. If sign-in is still in progress, finish it and capture the page manually.
 - **Services menu** entries (*Ask / Summarize / Explain with TerrierChat*) in every app that can
   put text on a pasteboard
 - **Shortcuts & Spotlight** actions via App Intents
@@ -36,10 +37,10 @@ Built against the macOS 27 SDK using Liquid Glass.
 
 | Piece | What it does |
 |---|---|
-| Header | Name, a status dot, and three controls: Back/Forward (only once there's history), Capture, and ⋯. Reload, Open in Browser, the Prod/Test instance, Launch at Login, and **Automation** (JSON handoffs, Send to CTS Recipes, folders) live in ⋯ |
+| Header | Name, a status dot, and three controls: Back/Forward (only once there's history), Capture, and ⋯. Reload, Open in Browser, the Production/Test environment, Launch at Login, and **Automation** (JSON handoffs, Send to CTS Recipes, folders) live in ⋯ |
 | Session status | A green dot when signed in; a labelled pill (Connecting / Signing in / Signed out / Offline) only when something needs attention; offline also covers the page with *Try Again* |
-| Context tray | Capture chips, tinted per source, morphing in and out via `glassEffectID`. **Copy prompt** (⇧⌘C) lives here, next to the captures it copies |
-| Action dock | *Save to* Notes · Reminders · Calendar (icon buttons with tooltips) and one primary **Hand off** button |
+| Context tray | Click captures to include or exclude them. **Instructions** lets you choose the task. **Copy prompt** (⇧⌘C) requires at least one included capture. Paste into chat with ⌘V. |
+| Action dock | Save the selected text or latest answer to Notes, Reminders, or Calendar, open a Mail or Outlook draft, or choose **Hand off**. If the answer can't be identified, select the text manually. |
 | Toast | Floating glass, replacing the old inline status strip that reflowed the page every time it appeared. Stays while hovered, longer for failures and actions; × to dismiss; read aloud by VoiceOver |
 | Backdrop | A very faint animated `MeshGradient`. Glass is a lensing material — it has nothing to show unless something moves behind it |
 
@@ -63,6 +64,7 @@ CTS Recipes' `browser-actions.json`. The extension is sandboxed with one excepti
   the companion cloned next to this repo (`TERRIERGPT_COMPANION_DIR` overrides the path).
 - Work here only for the native side: `SafariExtension/Sources`, signing, and entitlements.
 - Bridge tests without Safari: `Scripts/tests/test-safari-handler.sh`.
+- Panel tests: `Scripts/tests/test-panel.sh` runs local WebKit fixtures, ticket checks and scheduling tests without a BU login. Run `Scripts/tests/test-site-card.sh` for site matching.
 - Turn it on: Safari → Settings → Extensions → TerrierChat Companion. Debug builds that aren't
   distributed through the App Store also need Develop → *Allow Unsigned Extensions*.
 
@@ -76,7 +78,7 @@ CTS Recipes' `browser-actions.json`. The extension is sandboxed with one excepti
 | Notes | AppleScript | Notes has no public framework API |
 | Reminders | **EventKit** | File-out plus an optional watch on a list named *TerrierChat* that queues prompts |
 | Calendar | **EventKit** | Same |
-| ServiceNow / TECTools tabs | Capture + chip label | Host detection labels the chip and suggests a triage instruction; writes stay in the Companion |
+| ServiceNow / TECTools tabs | Capture + chip label | Automatic instructions follow included captures. Excluding or removing a site removes its suggestion. Explicitly chosen instructions take precedence. Writes stay in the Companion. |
 | Any app with selectable text | **Services menu** | No scripting, no Automation permission, works everywhere |
 | Shortcuts / Spotlight | **App Intents** | Typed parameters, no `.sdef`, no Automation prompt to script *this* app |
 
@@ -128,17 +130,17 @@ Events under the hardened runtime.
 
 **Hand off** (or ⇧⌘J) asks where the answer should go and does the rest in one click:
 
-1. Writes a Markdown **brief**: what you need the next assistant to do, the question you asked
-   TerrierChat, the context you captured (if included), TerrierChat's full answer (or your
-   selection), its JSON block when it has one, and the conversation title, link, and time.
+1. Writes a Markdown **brief** with the task, the latest question and answer (or just the
+   selected text), any included captures, code examples, JSON when present, and the
+   conversation title, link, and time.
 2. Puts the brief on the clipboard and saves it next to the JSON envelope in the handoffs
    folder (`<stamp>-….md` and `latest.md`; `latest.json` is still written for recipes).
 3. Opens the assistant — the desktop app when installed (Claude, Gemini, a Grok web app in
    `~/Applications`), else claude.ai / gemini.google.com / grok.com. Claude and Grok get the
-   brief prefilled through `?q=` when it's under 6,000 characters; otherwise, and always for
+   brief prefilled through `?q=` when the encoded query is at most 16,000 bytes; otherwise, and always for
    Gemini, paste with ⌘V.
 
-The picker has a *What should it do?* field (empty means "pick up where TerrierChat left off")
+The picker has a *What should the assistant do next?* field (empty means "pick up where TerrierChat left off")
 with one-click suggestions: Fact-check, Go deeper, Draft a reply, Summarize. The last
 assistant you chose is remembered and answers to ↩.
 
@@ -168,8 +170,8 @@ and writes it to a file that Claude, Grok, or a script can pick up — no copy a
 1. **⋯ ▸ Automation ▸ Copy JSON request ▸ *contract*** puts the instruction (schema included) on the
    clipboard. Paste it at the end of your prompt.
 2. After TerrierChat answers, trigger a handoff (see below). The app reads the selection if
-   there is one, otherwise the newest `<pre>` block, otherwise the page text, checks the
-   payload against the schema, and writes:
+   there is one. Otherwise it searches only the latest assistant reply for JSON, checks
+   the payload against the schema, and writes:
 
 ```
 ~/Library/Application Support/TerrierGPTMenu/handoffs/
@@ -221,12 +223,11 @@ closed-and-dismantled panel has no page, which gives the error *TerrierChat isn'
 
 Saving a JSON handoff doesn't need a JSON block anymore:
 
-1. **The newest block that names a contract** is used if there is one (`kb-gap-verdict`,
+1. **The newest block in the latest reply that names a contract** is used if there is one (`kb-gap-verdict`,
    `terriergpt-answer`, …). The answer's prose goes along in the envelope's `text`.
 2. **Otherwise the answer text** is saved as a `terriergpt-answer` with
    `generated_by: "app-fallback"` and the text in `payload.answer` and `text`. The text comes
-   from the selection, else the newest assistant message, else the page text (last 20k
-   characters). CTS Recipes treats it like any other `terriergpt-answer`.
+   from the selection or the newest assistant message. CTS Recipes treats it like any other `terriergpt-answer`.
 
 A bare JSON block with no `contract` is skipped, because it's usually an example
 in the answer. `terriergpt://handoff?strict=1` (or the intent with
@@ -244,10 +245,10 @@ working-group `docs/contracts/` takes precedence, so it can be contributed there
 The example recipe `answer-to-claude` takes any `terriergpt-answer` and has Claude draft the
 next step.
 
-"Newest assistant message" is a best guess from common chat markup
-(`[data-message-author-role="assistant"]`, `.agent-turn`, `.markdown`). If TerrierChat's
-markup matches none of them, the fallback uses the page text instead. It still works, just
-with more noise.
+"Newest assistant message" is detected from chat markup (`[data-testid="assistant-message"]`,
+`[data-message-author-role="assistant"]`, `.agent-turn`, `.markdown`). If a new question is
+pending or the reply isn't recognized, wait for the answer or select text explicitly.
+The app won't substitute the entire conversation, an earlier JSON block, or a clipboard prompt.
 
 ## Chains, inbox, and history
 

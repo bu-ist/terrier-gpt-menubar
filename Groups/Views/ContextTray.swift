@@ -52,7 +52,7 @@ struct ContextTray: View {
                 .textCase(.uppercase)
                 .kerning(0.8)
 
-            Text("\(coordinator.enabledContexts.count) of \(coordinator.contexts.count) in prompt")
+            Text("\(coordinator.enabledContexts.count) of \(coordinator.contexts.count) included")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -72,9 +72,12 @@ struct ContextTray: View {
             .buttonStyle(.glassPill(tint: TG.violet, prominent: true))
             .controlSize(.small)
             .keyboardShortcut("c", modifiers: [.command, .shift])
-            .help("Copy your instruction plus every included capture, to paste into the chat (⇧⌘C)")
+            .disabled(coordinator.enabledContexts.isEmpty)
+            .help(coordinator.enabledContexts.isEmpty
+                  ? "Click a capture to include it in the prompt."
+                  : "Copy the instruction and selected captures (⇧⌘C), then paste into the chat (⌘V).")
 
-            Button("Clear") { coordinator.clearContexts() }
+            Button("Clear all") { coordinator.clearContexts() }
                 .buttonStyle(.plain)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
@@ -93,23 +96,28 @@ struct ContextTray: View {
             }
             Divider()
             let current = coordinator.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !current.isEmpty, current != PromptComposer.defaultInstruction {
-                Button("Save current instruction…") {
+            if !current.isEmpty, current != PromptComposer.defaultInstruction,
+               !prompts.prompts.contains(where: { $0.body == current }) {
+                Button("Save this instruction") {
                     let title = String(current.prefix(40))
-                    prompts.add(title: title, body: current)
-                    coordinator.show(Toast(kind: .success, title: "Prompt saved", detail: title))
+                    do {
+                        try prompts.add(title: title, body: current)
+                        coordinator.show(Toast(kind: .success, title: "Instruction saved", detail: title))
+                    } catch {
+                        coordinator.show(Toast(kind: .failure, title: "Couldn't save the instruction", detail: error.localizedDescription))
+                    }
                 }
             }
-            Button("Reset instruction") {
+            Button("Use automatic instruction") {
                 coordinator.instruction = PromptComposer.defaultInstruction
             }
         } label: {
-            Label("Prompt", systemImage: "text.badge.star")
+            Label("Instructions", systemImage: "text.badge.star")
         }
         .menuStyle(.borderlessButton)
         .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(TG.violet)
-        .help("Pick a saved instruction for this capture")
+        .help("Choose an instruction for the selected captures.\nCurrent: \(coordinator.instruction)")
     }
 }
 

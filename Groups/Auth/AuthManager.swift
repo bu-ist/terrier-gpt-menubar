@@ -26,7 +26,7 @@ enum TerrierInstance: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .production: return "Prod"
+        case .production: return "Production"
         case .nonprod: return "Test"
         }
     }
@@ -97,7 +97,9 @@ final class AuthManager: ObservableObject {
     /// Bumped on logout / instance switch so the web view loads home (not a bare reload).
     @Published private(set) var loadHomeToken = UUID()
     /// When set, the next home load uses this URL (e.g. `/c/new` after Ask) then clears.
-    @Published private(set) var pendingHomeURL: URL?
+    // loadHomeToken drives the view update. Consuming the URL during that update must
+    // not publish another change or defer a reset that could erase a newer request.
+    private var pendingHomeURL: URL?
 
     private init() {
         let raw = UserDefaults.standard.string(forKey: Self.instanceDefaultsKey) ?? ""
@@ -111,6 +113,7 @@ final class AuthManager: ObservableObject {
         instance = newValue
         UserDefaults.standard.set(newValue.rawValue, forKey: Self.instanceDefaultsKey)
         apply(phase: .loading)
+        lastNavigationURL = nil
         pendingHomeURL = nil
         loadHomeToken = UUID()
     }
@@ -122,12 +125,14 @@ final class AuthManager: ObservableObject {
             UserDefaults.standard.set(target.rawValue, forKey: Self.instanceDefaultsKey)
         }
         pendingHomeURL = instance.newChatURL
+        lastNavigationURL = nil
         apply(phase: .loading)
         loadHomeToken = UUID()
     }
 
-    func clearPendingHomeURL() {
-        pendingHomeURL = nil
+    func takePendingHomeURL() -> URL? {
+        defer { pendingHomeURL = nil }
+        return pendingHomeURL
     }
 
     // MARK: - Navigation-driven session (source of truth)
@@ -195,6 +200,8 @@ final class AuthManager: ObservableObject {
         )
 
         apply(phase: .signedOut)
+        lastNavigationURL = nil
+        pendingHomeURL = nil
         loadHomeToken = UUID()
     }
 
@@ -204,7 +211,7 @@ final class AuthManager: ObservableObject {
     /// which made "Open in Browser" close to useless mid-chat.
     func openInBrowser() {
         let target: URL
-        if let current = lastNavigationURL, Self.classify(url: current) == .signedIn {
+        if isAuthenticated, let current = lastNavigationURL, Self.classify(url: current) == .signedIn {
             target = current
         } else {
             target = terrierURL
@@ -394,7 +401,7 @@ enum ClipboardPrompt {
         var errorDescription: String? {
             switch self {
             case .empty:
-                return "Clipboard is empty"
+                return "Copy some text to the clipboard first."
             }
         }
     }

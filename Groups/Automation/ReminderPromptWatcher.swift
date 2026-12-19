@@ -47,9 +47,11 @@ final class ReminderPromptWatcher: ObservableObject {
     }
 
     private func beginWatching() async {
+        guard isEnabled else { return }
         do {
             try await requireAccess()
         } catch {
+            guard isEnabled else { return }
             log.error("Reminders access denied for watcher: \(error.localizedDescription, privacy: .public)")
             CaptureCoordinator.shared.show(Toast(
                 kind: .failure,
@@ -62,8 +64,18 @@ final class ReminderPromptWatcher: ObservableObject {
             return
         }
 
-        ensureListExists()
+        // The user may have switched the watcher off while the permission sheet was open.
+        guard isEnabled else { return }
         stopWatching()
+        guard ensureListExists() != nil else {
+            setEnabled(false)
+            CaptureCoordinator.shared.show(Toast(
+                kind: .failure,
+                title: "Couldn't open the TerrierChat list",
+                detail: "Create a list named TerrierChat in Reminders, then turn on watching again."
+            ))
+            return
+        }
         observer = NotificationCenter.default.addObserver(
             forName: .EKEventStoreChanged,
             object: store,
@@ -85,6 +97,7 @@ final class ReminderPromptWatcher: ObservableObject {
     }
 
     private func scheduleSweep() {
+        guard isEnabled else { return }
         debounceTask?.cancel()
         debounceTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
@@ -105,6 +118,8 @@ final class ReminderPromptWatcher: ObservableObject {
                 continuation.resume(returning: items ?? [])
             }
         }
+        // Cancelling the task doesn't cancel EventKit's callback.
+        guard isEnabled, !Task.isCancelled else { return }
 
         var prompts: [String] = []
         for reminder in reminders {

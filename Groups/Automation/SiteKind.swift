@@ -21,9 +21,9 @@ nonisolated enum SiteKind: String, Equatable, Hashable {
     var suggestedInstruction: String? {
         switch self {
         case .serviceNow:
-            return "Triage this ServiceNow ticket. Lead with what it is and whose move it is, then the next action."
+            return "Summarize this ServiceNow ticket. Identify the issue, who needs to act, and the next step."
         case .tecTools:
-            return "Summarize this TECTools / RedAlert view for a CTS follow-up. Call out risk, owner, and the next chase step."
+            return "Summarize this TECTools or RedAlert page for CTS. Highlight the risk, who is responsible, and the next follow-up."
         case .generic:
             return nil
         }
