@@ -157,10 +157,7 @@ struct ActionDock: View {
 
 // MARK: - Handoff picker
 
-/// Asks where the answer should go, then does everything in one click: writes the brief,
-/// copies it, and opens the assistant.
-///
-/// The last choice is remembered and answers to Return, so a habitual handoff is ⇧⌘J, ↩.
+/// Choosing an assistant only opens a preview. Confirmation is a separate action.
 private struct HandoffPicker: View {
 
     @ObservedObject var coordinator: CaptureCoordinator
@@ -168,16 +165,30 @@ private struct HandoffPicker: View {
 
     @State private var task = ""
     @State private var includeContext = true
-    @FocusState private var taskFocused: Bool
+    @State private var reviewing: AITarget?
 
     private let last = AITarget.last
 
     var body: some View {
+        if let reviewing {
+            HandoffReview(target: reviewing, task: task,
+                          contexts: includeContext ? coordinator.enabledContexts : [],
+                          back: { self.reviewing = nil },
+                          cancel: { isPresented = false }) { preview, prefill in
+                isPresented = false
+                Task { await coordinator.handOff(to: reviewing, preview: preview, prefill: prefill) }
+            }
+        } else {
+            picker
+        }
+    }
+
+    private var picker: some View {
         VStack(alignment: .leading, spacing: TG.Space.regular) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Continue with another assistant")
                     .font(.system(size: 15, weight: .semibold))
-                Text("Choosing an assistant copies your brief and opens the app or website. Links to Claude and Grok may include the brief.")
+                Text("Choose an assistant to preview your brief. Nothing is shared until you confirm.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -186,7 +197,7 @@ private struct HandoffPicker: View {
             HStack(spacing: TG.Space.snug) {
                 ForEach(AITarget.allCases) { target in
                     TargetCard(target: target, isDefault: target == last) {
-                        send(to: target)
+                        reviewing = target
                     }
                 }
             }
@@ -200,7 +211,6 @@ private struct HandoffPicker: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .lineLimit(2...4)
-                    .focused($taskFocused)
                     .padding(TG.Space.snug)
                     .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: TG.Radius.control, style: .continuous))
 
@@ -224,7 +234,7 @@ private struct HandoffPicker: View {
 
             HStack(spacing: 4) {
                 Image(systemName: "return")
-                Text("opens \(last.name)")
+                Text("previews the brief for \(last.name)")
             }
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
@@ -233,8 +243,7 @@ private struct HandoffPicker: View {
         .padding(TG.Space.loose)
         .frame(width: 400)
         .background {
-            // Return goes to the remembered assistant even while typing in the field.
-            Button("") { send(to: last) }
+            Button("") { reviewing = last }
                 .keyboardShortcut(.defaultAction)
                 .opacity(0)
                 .frame(width: 0, height: 0)
@@ -242,12 +251,6 @@ private struct HandoffPicker: View {
         }
     }
 
-    private func send(to target: AITarget) {
-        isPresented = false
-        let contexts = includeContext ? coordinator.enabledContexts : []
-        let task = task
-        Task { await coordinator.handOff(to: target, task: task, contexts: contexts) }
-    }
 }
 
 private struct TargetCard: View {
@@ -292,8 +295,8 @@ private struct TargetCard: View {
         .scaleEffect(hovering ? 1.03 : 1)
         .onHover { hovering = $0 }
         .tgAnimation(TG.Motion.snap, value: hovering)
-        .help("Copy the handoff and open \(target.name)")
-        .accessibilityLabel("Hand off to \(target.name)")
+        .help("Preview the brief for \(target.name)")
+        .accessibilityLabel("Preview handoff to \(target.name)")
     }
 }
 

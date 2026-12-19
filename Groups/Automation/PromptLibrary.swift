@@ -10,11 +10,25 @@ final class PromptLibrary: ObservableObject {
 
     static let shared = PromptLibrary()
 
+    enum LibraryError: LocalizedError {
+        case empty
+        case builtIn
+        case missing
+
+        var errorDescription: String? {
+            switch self {
+            case .empty: return "An instruction needs a title and the text to use."
+            case .builtIn: return "Built-in instructions stay as they are. Copy one to make your own."
+            case .missing: return "That instruction is no longer saved."
+            }
+        }
+    }
+
     struct Prompt: Identifiable, Codable, Equatable, Hashable {
         var id: UUID
         var title: String
         var body: String
-        /// Built-in rows the user can reset but not delete.
+        /// Built-in rows the user can copy but not edit or delete.
         var isBuiltIn: Bool
 
         init(id: UUID = UUID(), title: String, body: String, isBuiltIn: Bool = false) {
@@ -27,13 +41,18 @@ final class PromptLibrary: ObservableObject {
 
     @Published private(set) var prompts: [Prompt] = []
 
-    private let customURL: URL = {
-        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("TerrierGPTMenu", isDirectory: true)
-        return root.appendingPathComponent("prompt-library.json")
-    }()
+    private let customURL: URL
 
     private init() {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("TerrierGPTMenu", isDirectory: true)
+        customURL = root.appendingPathComponent("prompt-library.json")
+        reload()
+    }
+
+    /// Tests write to a temporary file instead of the real library.
+    init(customURL: URL) {
+        self.customURL = customURL
         reload()
     }
 
@@ -44,17 +63,50 @@ final class PromptLibrary: ObservableObject {
     }
 
     func add(title: String, body: String) throws {
+        let cleaned = try cleaned(title: title, body: body)
         var custom = try loadCustom()
-        custom.append(Prompt(title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-                             body: body.trimmingCharacters(in: .whitespacesAndNewlines)))
+        custom.append(Prompt(title: cleaned.title, body: cleaned.body))
+        try saveCustom(custom)
+    }
+
+    func update(_ prompt: Prompt, title: String, body: String) throws {
+        guard !prompt.isBuiltIn else { throw LibraryError.builtIn }
+        let cleaned = try cleaned(title: title, body: body)
+        var custom = try loadCustom()
+        guard let index = custom.firstIndex(where: { $0.id == prompt.id }) else { throw LibraryError.missing }
+        custom[index].title = cleaned.title
+        custom[index].body = cleaned.body
         try saveCustom(custom)
     }
 
     func remove(_ prompt: Prompt) throws {
-        guard !prompt.isBuiltIn else { return }
+        guard !prompt.isBuiltIn else { throw LibraryError.builtIn }
         var custom = try loadCustom()
         custom.removeAll { $0.id == prompt.id }
         try saveCustom(custom)
+    }
+
+    func canMove(_ prompt: Prompt, by offset: Int) -> Bool {
+        guard !prompt.isBuiltIn, offset != 0 else { return false }
+        let custom = prompts.filter { !$0.isBuiltIn }
+        guard let index = custom.firstIndex(where: { $0.id == prompt.id }) else { return false }
+        return custom.indices.contains(index + offset)
+    }
+
+    func move(_ prompt: Prompt, by offset: Int) throws {
+        guard canMove(prompt, by: offset) else { return }
+        var custom = try loadCustom()
+        guard let index = custom.firstIndex(where: { $0.id == prompt.id }) else { throw LibraryError.missing }
+        let destination = index + offset
+        custom.swapAt(index, destination)
+        try saveCustom(custom)
+    }
+
+    private func cleaned(title: String, body: String) throws -> (title: String, body: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, !body.isEmpty else { throw LibraryError.empty }
+        return (title, body)
     }
 
     // MARK: - Persistence

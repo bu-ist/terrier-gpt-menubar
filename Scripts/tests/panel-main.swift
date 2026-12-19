@@ -9,6 +9,9 @@ struct PanelTests {
         try await checkAnswers()
         await checkNavigation()
         checkCaptures()
+        try await checkTicketWait()
+        checkHandoffPreview()
+        try checkPromptLibrary()
         checkScheduling()
         checkReminderBatch()
         print("All panel tests passed.")
@@ -103,6 +106,74 @@ struct PanelTests {
         capture.url = URL(string: "https://example.org/")
         precondition(!ticket.matches(capture))
         print("ok    Captures: ticket number, browser host and excluded site instructions")
+    }
+
+    static func checkTicketWait() async throws {
+        let ticket = TicketRef.parse("INC1234567")!
+        let ready = CapturedContext(source: .browser(app: "Safari"), title: ticket.number,
+                                    url: ticket.openURL(), body: "INC1234567\nPrinter offline in the lab")
+        let loading = CapturedContext(source: .browser(app: "Safari"), title: ticket.number,
+                                      url: ticket.openURL(), body: "Loading")
+        var reads = 0
+        let confirmed = try await TicketCapture.wait(for: ticket, timeout: .seconds(2), interval: .milliseconds(10)) {
+            reads += 1
+            return reads == 1 ? loading : ready
+        }
+        precondition(confirmed?.body == ready.body && reads >= 3)
+
+        reads = 0
+        let timedOut = try await TicketCapture.wait(for: ticket, timeout: .milliseconds(40), interval: .milliseconds(10)) {
+            reads += 1
+            return loading
+        }
+        precondition(timedOut == nil && reads > 0)
+        print("ok    Ticket wait: ignores a loading shell and confirms the same record twice")
+    }
+
+    static func checkHandoffPreview() {
+        let sources = HandoffSources(
+            selection: "",
+            blocks: ["{\"contract\":\"current\",\"value\":12}"],
+            text: "Run this:\nsw_vers\n{\"contract\":\"current\",\"value\":12}",
+            lastUserMessage: "How do I check the OS?"
+        )
+        let context = CapturedContext(source: .clipboard, title: "Note", body: "Lab printer")
+        let preview = HandoffPreview(sources: sources, pageTitle: "Chat", pageURL: URL(string: "https://terriergpt.bu.edu/c/1"),
+                                     task: "Fact-check", contexts: [context])
+        precondition(preview.brief.contains("Fact-check"))
+        precondition(preview.brief.contains("sw_vers"))
+        precondition(preview.brief.contains("Lab printer"))
+        precondition(preview.brief.contains("How do I check the OS?"))
+        precondition(preview.match?.contract == "current")
+        print("ok    Handoff preview: task, question, capture, code sample and JSON stay in the brief")
+    }
+
+    static func checkPromptLibrary() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("prompt-library-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let library = PromptLibrary(customURL: url)
+        let builtInCount = library.prompts.filter(\.isBuiltIn).count
+        precondition(builtInCount > 0)
+        try library.add(title: "  First  ", body: " Do the first thing ")
+        try library.add(title: "Second", body: "Do the second thing")
+        let custom = library.prompts.filter { !$0.isBuiltIn }
+        precondition(custom.map(\.title) == ["First", "Second"])
+        try library.move(custom[1], by: -1)
+        precondition(library.prompts.filter { !$0.isBuiltIn }.map(\.title) == ["Second", "First"])
+        let first = library.prompts.first { $0.title == "First" }!
+        try library.update(first, title: "First edited", body: "Updated")
+        precondition(library.prompts.contains { $0.title == "First edited" && $0.body == "Updated" })
+        do {
+            try library.add(title: " ", body: "Missing title")
+            preconditionFailure("Empty titles must be rejected")
+        } catch PromptLibrary.LibraryError.empty {}
+        do {
+            try library.remove(library.prompts.first { $0.isBuiltIn }!)
+            preconditionFailure("Built-in instructions must stay")
+        } catch PromptLibrary.LibraryError.builtIn {}
+        let reloaded = PromptLibrary(customURL: url)
+        precondition(reloaded.prompts.filter { !$0.isBuiltIn }.map(\.title) == ["Second", "First edited"])
+        print("ok    Instructions: add, edit, reorder, reject blanks and keep built-ins")
     }
 
     static func checkReminderBatch() {

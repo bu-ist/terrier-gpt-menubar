@@ -82,7 +82,8 @@ nonisolated enum BrowserBridge {
     (function(){try{var root=document.querySelector('article,[role=main],main,#content,.content,#gsft_main')||document.body;if(!root)return '';var clone=root.cloneNode(true);var kill=clone.querySelectorAll('script,style,nav,footer,header,noscript,svg,iframe,form[role=search]');for(var i=0;i<kill.length;i++){try{kill[i].remove();}catch(e){}}var text=(clone.innerText||clone.textContent||'').replace(/\\u00a0/g,' ').replace(/[ \\t]+\\n/g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim();if(text.length>40000)text=text.slice(0,40000);return text;}catch(e){return '';}})()
     """
 
-    static func capture(from target: BrowserTarget, mode: CaptureMode = .selection) async throws -> CapturedContext {
+    static func capture(from target: BrowserTarget, mode: CaptureMode = .selection,
+                        requirePageText: Bool = false) async throws -> CapturedContext {
         guard target.isRunning else { throw AutomationError.notRunning(app: target.name) }
 
         switch AutomationPermission.status(bundleIdentifier: target.bundleID, prompt: true) {
@@ -97,7 +98,7 @@ nonisolated enum BrowserBridge {
         }
 
         let raw = try await AppleScriptRunner.runForString(script(for: target, mode: mode), appName: target.name)
-        return try parse(raw, target: target, mode: mode)
+        return try parse(raw, target: target, mode: mode, requirePageText: requirePageText)
     }
 
     /// Captures from whichever browser the user was last actually looking at.
@@ -164,7 +165,8 @@ nonisolated enum BrowserBridge {
 
     // MARK: - Parsing
 
-    private static func parse(_ raw: String, target: BrowserTarget, mode: CaptureMode) throws -> CapturedContext {
+    private static func parse(_ raw: String, target: BrowserTarget, mode: CaptureMode,
+                              requirePageText: Bool) throws -> CapturedContext {
         let fields = raw.components(separatedBy: separator)
         guard fields.count >= 4 else { throw AutomationError.noResult(app: target.name) }
 
@@ -175,6 +177,9 @@ nonisolated enum BrowserBridge {
 
         let url = URL(string: urlString)
         let siteKind = SiteKind.detect(url: url)
+        if requirePageText, !javaScriptRan, url?.host?.lowercased() == TicketRef.productionHost {
+            throw AutomationError.javaScriptFromAppleEventsDisabled(app: target.name)
+        }
 
         var body = ""
         var partial: String?

@@ -59,50 +59,32 @@ enum HandoffService {
         return try saveAnswerText(from: sources, webModel: webModel)
     }
 
-    /// A brief ready to paste into an assistant, plus the files it was saved as.
-    struct Prepared {
-        let brief: String
-        let briefURL: URL
-        let saved: HandoffStore.Saved
-    }
-
-    /// Reads the page once and writes both forms of the handoff: the JSON envelope (for
-    /// recipes, the inbox, and `latest.json`) and the Markdown brief (for a person-facing
-    /// assistant, saved as `latest.md`).
-    static func prepareBrief(task: String, contexts: [CapturedContext]) async throws -> Prepared {
+    /// Read only. The preview can be cancelled without changing files or the clipboard.
+    static func preview(task: String, contexts: [CapturedContext]) async throws -> HandoffPreview {
         guard let webModel = CaptureCoordinator.shared.webModel else { throw HandoffError.noPage }
         let sources = try await webModel.handoffSources()
+        return HandoffPreview(sources: sources, pageTitle: webModel.pageTitle, pageURL: webModel.currentURL(),
+                              task: task, contexts: contexts)
+    }
 
-        let match = HandoffExtractor.extract(from: sources, contract: nil, untypedBlocks: false)
+    /// Only the confirmation action writes the envelope and the exact Markdown reviewed.
+    static func saveBrief(_ preview: HandoffPreview) throws -> URL {
+        let sources = preview.sources
         let saved: HandoffStore.Saved
-        let prose = match.flatMap { sources.prose(for: $0) }
-        if let match {
-            saved = try HandoffStore.save(match, requestedContract: nil, text: prose, pageURL: webModel.currentURL(), pageTitle: webModel.pageTitle)
+        if let match = preview.match {
+            saved = try HandoffStore.save(match, requestedContract: nil, text: sources.prose(for: match),
+                                          pageURL: preview.pageURL, pageTitle: preview.pageTitle)
         } else {
-            saved = try saveAnswerText(from: sources, webModel: webModel)
+            let origin: HandoffExtractor.Origin = sources.selection.isEmpty ? .lastMessage : .selection
+            saved = try HandoffStore.saveAnswerText(sources.answer, origin: origin.rawValue,
+                                                    pageURL: preview.pageURL, pageTitle: preview.pageTitle)
         }
-
-        // Inline JSON and JSON-only replies are already present in the answer.
-        let structured = match.flatMap { match -> (String?, String)? in
-            guard let prose, prose != sources.answer, let json = try? HandoffStore.encode(match.payload) else { return nil }
-            return (match.contract, json)
-        }
-
-        let brief = HandoffBrief(
-            task: task,
-            question: sources.lastUserMessage,
-            contexts: contexts,
-            answer: structured == nil ? sources.answer : (prose ?? sources.answer),
-            structured: structured.map { (contract: $0.0, json: $0.1) },
-            conversationTitle: webModel.pageTitle,
-            conversationURL: webModel.currentURL()
-        ).markdown
 
         let briefURL = saved.url.deletingPathExtension().appendingPathExtension("md")
-        try Data(brief.utf8).write(to: briefURL, options: .atomic)
-        try Data(brief.utf8).write(to: HandoffStore.directory.appendingPathComponent("latest.md"), options: .atomic)
-        log.info("Handoff brief \(briefURL.lastPathComponent, privacy: .public), \(brief.count) chars")
-        return Prepared(brief: brief, briefURL: briefURL, saved: saved)
+        let data = Data(preview.brief.utf8)
+        try data.write(to: briefURL, options: .atomic)
+        try data.write(to: HandoffStore.directory.appendingPathComponent("latest.md"), options: .atomic)
+        return briefURL
     }
 
     private static func saveAnswerText(from sources: HandoffSources, webModel: WebViewModel) throws -> HandoffStore.Saved {

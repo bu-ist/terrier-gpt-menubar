@@ -86,12 +86,12 @@ enum AITarget: String, CaseIterable, Identifiable {
 
     // MARK: - Opening
 
-    /// Opens the assistant, with the brief prefilled when it fits.
+    /// Pass nil for clipboard-only handoffs: no part of the brief goes in the URL.
     /// - Returns: `true` when the brief was prefilled, so the caller can skip "paste with ⌘V".
     @MainActor
     @discardableResult
-    func open(with brief: String) -> Bool {
-        let query = prefillQuery(for: brief)
+    func open(with brief: String?) -> Bool {
+        let query = brief.flatMap { prefillQuery(for: $0) }
 
         switch self {
         case .claude:

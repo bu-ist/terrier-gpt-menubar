@@ -14,7 +14,7 @@ TerrierChat Companion.
 | `SafariExtension/` | Native side of the Safari extension only |
 | `Scripts/build-safari-extension.sh` | Builds `../terrier-gpt-companion` for Safari on every Xcode build |
 | `Scripts/handoff/` | Trigger scripts for handoffs (URL scheme, JXA, AppleScript, folder watch) |
-| `Scripts/tests/` | Safari handler tests that run without Safari |
+| `Scripts/tests/` | Safari handler, site card, and panel tests that run without a BU login |
 | `TerrierGPTMenu-Info.plist` | `NSServices`, `terriergpt://` URL scheme |
 
 ## Build and checks
@@ -23,7 +23,11 @@ TerrierChat Companion.
 xcodebuild -project TerrierGPTMenu.xcodeproj -scheme TerrierGPTMenu -configuration Debug build
 Scripts/tests/test-safari-handler.sh
 Scripts/tests/test-site-card.sh
+Scripts/tests/test-panel.sh
 ```
+
+GitHub Actions (`.github/workflows/tests.yml`) runs those scripts on `xcode-27`. It does not
+build the app: DropDocKit is a private sibling package, and signing stays local.
 
 The Safari phase needs Node and the companion cloned next to this repo
 (`TERRIERGPT_COMPANION_DIR` overrides the path).

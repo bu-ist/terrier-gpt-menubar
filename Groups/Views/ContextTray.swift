@@ -10,6 +10,7 @@ struct ContextTray: View {
     @ObservedObject var coordinator: CaptureCoordinator
     @ObservedObject private var prompts = PromptLibrary.shared
     @Namespace private var glass
+    @State private var managingPrompts = false
 
     var body: some View {
         if !coordinator.contexts.isEmpty {
@@ -111,6 +112,10 @@ struct ContextTray: View {
             Button("Use automatic instruction") {
                 coordinator.instruction = PromptComposer.defaultInstruction
             }
+            Divider()
+            Button("Manage instructions…") {
+                managingPrompts = true
+            }
         } label: {
             Label("Instructions", systemImage: "text.badge.star")
         }
@@ -118,6 +123,9 @@ struct ContextTray: View {
         .font(.system(size: 10, weight: .semibold))
         .foregroundStyle(TG.violet)
         .help("Choose an instruction for the selected captures.\nCurrent: \(coordinator.instruction)")
+        .popover(isPresented: $managingPrompts, arrowEdge: .bottom) {
+            PromptEditor(prompts: prompts)
+        }
     }
 }
 

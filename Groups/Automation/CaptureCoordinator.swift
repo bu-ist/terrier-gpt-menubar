@@ -109,20 +109,29 @@ final class CaptureCoordinator: ObservableObject {
             guard let resolved = target ?? BrowserBridge.frontmostBrowser() else {
                 throw AutomationError.notRunning(app: "a supported browser")
             }
-            if ticket != nil { try await Task.sleep(for: .seconds(2.5)) }
-            let companion = await CompanionBridge.capture(from: resolved, mode: mode)
             let context: CapturedContext
-            if let companion {
+            let usedCompanion: Bool
+            if let ticket {
+                var companionHit = false
+                guard let ready = try await TicketCapture.wait(for: ticket, read: {
+                    let page = try await self.readBrowser(resolved, mode: mode, requirePageText: true)
+                    companionHit = page?.companion == true
+                    return page?.context
+                }) else {
+                    return Toast(
+                        kind: .info,
+                        title: "Couldn't confirm \(ticket.display). Nothing captured.",
+                        detail: "Finish signing in if ServiceNow asked, then open the ticket in \(resolved.name) and choose Capture → Full page."
+                    )
+                }
+                context = ready
+                usedCompanion = companionHit
+            } else if let companion = await CompanionBridge.capture(from: resolved, mode: mode) {
                 context = companion
+                usedCompanion = true
             } else {
                 context = try await BrowserBridge.capture(from: resolved, mode: mode)
-            }
-            if let ticket, !ticket.matches(context) {
-                return Toast(
-                    kind: .info,
-                    title: "Couldn't confirm \(ticket.display). Nothing captured.",
-                    detail: "Open the ticket in \(resolved.name), then choose Capture → Full page."
-                )
+                usedCompanion = false
             }
             self.add(context)
             self.replaceSiteCard(for: context.body)
@@ -130,7 +139,7 @@ final class CaptureCoordinator: ObservableObject {
             // Say why the richer companion capture was skipped, instead of falling back silently.
             let bridgeHint = CompanionBridge.supports(resolved) && !CompanionBridge.pythonIsAvailable
                 ? " · To enable Companion, run xcode-select --install."
-                : (companion == nil ? "" : " · Companion")
+                : (usedCompanion ? " · Companion" : "")
             return Toast(
                 kind: context.partial == nil ? .success : .info,
                 title: "Captured from \(context.source.label)",
@@ -467,22 +476,43 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    /// The main handoff: write a brief with the context and TerrierChat's answer, put it on the
-    /// clipboard, and open the chosen assistant with it.
-    func handOff(to target: AITarget, task: String, contexts: [CapturedContext]) async {
+    /// Saves the brief the user already reviewed, copies that exact text, and opens the assistant.
+    /// The link carries the brief only when `prefill` is on and the destination accepts it.
+    func handOff(to target: AITarget, preview: HandoffPreview, prefill: Bool) async {
         AITarget.last = target
         await perform {
-            let prepared = try await HandoffService.prepareBrief(task: task, contexts: contexts)
-            ClipboardPrompt.write(prepared.brief)
-            let prefilled = target.open(with: prepared.brief)
+            let briefURL = try HandoffService.saveBrief(preview)
+            ClipboardPrompt.write(preview.brief)
+            let prefilled = target.open(with: prefill ? preview.brief : nil)
             return Toast(
                 kind: .success,
                 title: "Opening \(target.name)",
                 detail: prefilled
-                    ? "The handoff is filled in and on your clipboard."
-                    : "Handoff copied. Paste it with ⌘V.",
-                action: .reveal(prepared.briefURL)
+                    ? "The reviewed brief is filled in and on your clipboard."
+                    : "Reviewed brief copied. Paste it with ⌘V.",
+                action: .reveal(briefURL)
             )
+        }
+    }
+
+    /// One browser read for a ticket wait. A tab that is still opening is not a failure yet.
+    private func readBrowser(_ target: BrowserTarget, mode: BrowserBridge.CaptureMode,
+                             requirePageText: Bool) async throws -> (context: CapturedContext, companion: Bool)? {
+        // Ticket polling already waits on the page. A four-second companion stall would
+        // use up the wait before the record can be confirmed twice.
+        if let companion = await CompanionBridge.capture(from: target, mode: mode, timeout: 1) {
+            return (companion, true)
+        }
+        do {
+            let context = try await BrowserBridge.capture(from: target, mode: mode, requirePageText: requirePageText)
+            return (context, false)
+        } catch let error as AutomationError {
+            switch error {
+            case .notRunning, .noResult, .scriptFailed:
+                return nil
+            case .permissionDenied, .permissionNotGranted, .javaScriptFromAppleEventsDisabled, .unsupported:
+                throw error
+            }
         }
     }
 

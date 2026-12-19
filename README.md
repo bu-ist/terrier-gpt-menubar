@@ -19,12 +19,13 @@ answer somewhere it still exists tomorrow.
   one shows up as a chip you can switch in or out of the prompt
 - **File answers out** to Apple Notes, Reminders, Calendar, or a **Mail / Outlook draft**
   (never sends — you hit Send in the mail app)
-- **Instructions** (Draft a knowledge base article, Write a ServiceNow work note, Draft a client reply) next to Copy prompt
+- **Instructions** (Draft a knowledge base article, Write a ServiceNow work note, Draft a client reply) next to Copy prompt. **Manage instructions** lets you add, edit, reorder, and delete your own. Built-in instructions can be copied, not changed.
 - **⌥Space** global hotkey to summon the panel; optional watch on a Reminders list named
   *TerrierChat* that turns new items into prompts
 - **Open and capture ticket from clipboard**: copy a ticket number, then choose this action.
-  It opens `bu.service-now.com` in the default browser and checks the tab's host and record
-  number before adding a capture. If sign-in is still in progress, finish it and capture the page manually.
+  It opens `bu.service-now.com` in the default browser and waits until that tab shows the same
+  record twice, with page text beyond a loading or sign-in screen, before adding a capture.
+  If the record never appears, nothing is captured. Finish signing in and capture the page manually.
 - **Services menu** entries (*Ask / Summarize / Explain with TerrierChat*) in every app that can
   put text on a pasteboard
 - **Shortcuts & Spotlight** actions via App Intents
@@ -39,8 +40,8 @@ Built against the macOS 27 SDK using Liquid Glass.
 |---|---|
 | Header | Name, a status dot, and three controls: Back/Forward (only once there's history), Capture, and ⋯. Reload, Open in Browser, the Production/Test environment, Launch at Login, and **Automation** (JSON handoffs, Send to CTS Recipes, folders) live in ⋯ |
 | Session status | A green dot when signed in; a labelled pill (Connecting / Signing in / Signed out / Offline) only when something needs attention; offline also covers the page with *Try Again* |
-| Context tray | Click captures to include or exclude them. **Instructions** lets you choose the task. **Copy prompt** (⇧⌘C) requires at least one included capture. Paste into chat with ⌘V. |
-| Action dock | Save the selected text or latest answer to Notes, Reminders, or Calendar, open a Mail or Outlook draft, or choose **Hand off**. If the answer can't be identified, select the text manually. |
+| Context tray | Click captures to include or exclude them. **Instructions** lets you choose or manage saved instructions. **Copy prompt** (⇧⌘C) requires at least one included capture. Paste into chat with ⌘V. |
+| Action dock | Save the selected text or latest answer to Notes, Reminders, or Calendar, open a Mail or Outlook draft, or choose **Hand off**. Hand off first shows the brief. Nothing is saved, copied, or opened until you confirm. If the answer can't be identified, select the text manually. |
 | Toast | Floating glass, replacing the old inline status strip that reflowed the page every time it appeared. Stays while hovered, longer for failures and actions; × to dismiss; read aloud by VoiceOver |
 | Backdrop | A very faint animated `MeshGradient`. Glass is a lensing material — it has nothing to show unless something moves behind it |
 
@@ -64,7 +65,8 @@ CTS Recipes' `browser-actions.json`. The extension is sandboxed with one excepti
   the companion cloned next to this repo (`TERRIERGPT_COMPANION_DIR` overrides the path).
 - Work here only for the native side: `SafariExtension/Sources`, signing, and entitlements.
 - Bridge tests without Safari: `Scripts/tests/test-safari-handler.sh`.
-- Panel tests: `Scripts/tests/test-panel.sh` checks local WebKit fixtures, environment changes, sign-out, ticket captures, reminder processing and scheduling without a BU login. Run `Scripts/tests/test-site-card.sh` for site matching.
+- Panel tests: `Scripts/tests/test-panel.sh` checks local WebKit fixtures, environment changes, sign-out, ticket captures, handoff previews, saved instructions, reminder processing and scheduling without a BU login. Run `Scripts/tests/test-site-card.sh` for site matching.
+- GitHub Actions runs those three scripts on every push and pull request. The job does not build the signed app, because that needs the private DropDoc package and a local signing team.
 - Turn it on: Safari → Settings → Extensions → TerrierChat Companion. Debug builds that aren't
   distributed through the App Store also need Develop → *Allow Unsigned Extensions*.
 
@@ -122,27 +124,27 @@ Events under the hardened runtime.
 | ⇧⌘F | Capture the Finder selection |
 | ⇧⌘V | Capture the clipboard |
 | ⇧⌘C | Copy the composed prompt |
-| ⇧⌘J | Hand off the answer to Claude, Gemini, or Grok (then ↩ for the last one used) |
+| ⇧⌘J | Hand off the answer to Claude, Gemini, or Grok (then ↩ to preview the last one used) |
 | ⌘L | Focus the chat |
 | ⌘Q | Quit |
 
 ## Hand off to Claude, Gemini, or Grok
 
-**Hand off** (or ⇧⌘J) asks where the answer should go and does the rest in one click:
+**Hand off** (or ⇧⌘J) asks where the answer should go, then shows the brief before anything is shared:
 
-1. Writes a Markdown **brief** with the task, the latest question and answer (or just the
+1. Builds a Markdown **brief** with the task, the latest question and answer (or just the
    selected text), any included captures, code examples, JSON when present, and the
-   conversation title, link, and time.
-2. Puts the brief on the clipboard and saves it next to the JSON envelope in the handoffs
-   folder (`<stamp>-….md` and `latest.md`; `latest.json` is still written for recipes).
+   conversation title, link, and time. Cancel or Back leaves the clipboard and handoff folder unchanged.
+2. After you confirm, puts that exact brief on the clipboard and saves it next to the JSON envelope
+   in the handoffs folder (`<stamp>-….md` and `latest.md`; `latest.json` is still written for recipes).
 3. Opens the assistant — the desktop app when installed (Claude, Gemini, a Grok web app in
-   `~/Applications`), else claude.ai / gemini.google.com / grok.com. Claude and Grok get the
-   brief prefilled through `?q=` when the encoded query is at most 16,000 bytes; otherwise, and always for
-   Gemini, paste with ⌘V.
+   `~/Applications`), else claude.ai / gemini.google.com / grok.com. The link does not include the
+   brief unless you check *Include the brief in the link*. Claude and Grok can take it through `?q=`
+   when the encoded query is at most 16,000 bytes. Gemini always needs a paste with ⌘V.
 
 The picker has a *What should the assistant do next?* field (empty means "pick up where TerrierChat left off")
-with one-click suggestions: Fact-check, Go deeper, Draft a reply, Summarize. The last
-assistant you chose is remembered and answers to ↩.
+with one-click suggestions: Fact-check, Go deeper, Draft a reply, Summarize. Included captures start
+checked. The last assistant you chose is remembered, and ↩ opens its preview.
 
 ## Recipes moved to CTS Recipes
 
