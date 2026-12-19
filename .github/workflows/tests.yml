@@ -1,0 +1,35 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: xcode-27
+    steps:
+      - name: Check out TerrierChat Menu
+        uses: actions/checkout@v4
+        with:
+          path: terrier-gpt-menubar
+
+      - name: Check out TerrierChat Companion
+        uses: actions/checkout@v4
+        with:
+          repository: bu-ist/terrier-gpt-companion
+          path: terrier-gpt-companion
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Safari handler tests
+        working-directory: terrier-gpt-menubar
+        run: Scripts/tests/test-safari-handler.sh
+
+      - name: Site card tests
+        working-directory: terrier-gpt-menubar
+        run: Scripts/tests/test-site-card.sh
+
+      - name: Panel tests
+        working-directory: terrier-gpt-menubar
+        run: Scripts/tests/test-panel.sh

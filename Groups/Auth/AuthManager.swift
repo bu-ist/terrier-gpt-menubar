@@ -24,9 +24,21 @@ enum TerrierInstance: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Include the legacy Test domain, which redirects to the current one.
+    nonisolated static func matching(host: String) -> TerrierInstance? {
+        let host = host.lowercased()
+        if host == "terriergpt.bu.edu" || host.hasSuffix(".terriergpt.bu.edu") {
+            return .production
+        }
+        for domain in ["terrierchat-nonprod.bu.edu", "terriergpt-nonprod.bu.edu"] {
+            if host == domain || host.hasSuffix("." + domain) { return .nonprod }
+        }
+        return nil
+    }
+
     var title: String {
         switch self {
-        case .production: return "Prod"
+        case .production: return "Production"
         case .nonprod: return "Test"
         }
     }
@@ -77,9 +89,10 @@ enum TerrierInstance: String, CaseIterable, Identifiable {
 @MainActor
 final class AuthManager: ObservableObject {
 
-    static let shared = AuthManager()
+    static let shared = AuthManager(defaults: .standard)
 
     private static let instanceDefaultsKey = "TerrierInstance"
+    private let defaults: UserDefaults
 
     @Published private(set) var phase: SessionPhase = .loading
     /// Derived, so it can never disagree with `phase`.
@@ -97,20 +110,29 @@ final class AuthManager: ObservableObject {
     /// Bumped on logout / instance switch so the web view loads home (not a bare reload).
     @Published private(set) var loadHomeToken = UUID()
     /// When set, the next home load uses this URL (e.g. `/c/new` after Ask) then clears.
-    @Published private(set) var pendingHomeURL: URL?
+    // loadHomeToken drives the view update. Consuming the URL during that update must
+    // not publish another change or defer a reset that could erase a newer request.
+    private var pendingHomeURL: URL?
 
-    private init() {
-        let raw = UserDefaults.standard.string(forKey: Self.instanceDefaultsKey) ?? ""
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        let raw = defaults.string(forKey: Self.instanceDefaultsKey) ?? ""
         self.instance = TerrierInstance(rawValue: raw) ?? .production
+    }
+
+    private func remember(_ target: TerrierInstance) {
+        guard target != instance else { return }
+        instance = target
+        defaults.set(target.rawValue, forKey: Self.instanceDefaultsKey)
     }
 
     /// Switch Prod ↔ Test and navigate to that host's home.
     /// - Parameter forceReload: bump home even when already on `newValue` (Ask / deep links).
     func setInstance(_ newValue: TerrierInstance, forceReload: Bool = false) {
         guard forceReload || newValue != instance else { return }
-        instance = newValue
-        UserDefaults.standard.set(newValue.rawValue, forKey: Self.instanceDefaultsKey)
+        remember(newValue)
         apply(phase: .loading)
+        lastNavigationURL = nil
         pendingHomeURL = nil
         loadHomeToken = UUID()
     }
@@ -118,22 +140,23 @@ final class AuthManager: ObservableObject {
     /// Switch instance if asked and open a fresh `/c/new` in one navigation (Ask / Recipes).
     func prepareAsk(instance raw: String?) {
         if let target = TerrierInstance.resolve(raw) {
-            instance = target
-            UserDefaults.standard.set(target.rawValue, forKey: Self.instanceDefaultsKey)
+            remember(target)
         }
         pendingHomeURL = instance.newChatURL
+        lastNavigationURL = nil
         apply(phase: .loading)
         loadHomeToken = UUID()
     }
 
-    func clearPendingHomeURL() {
-        pendingHomeURL = nil
+    func takePendingHomeURL() -> URL? {
+        defer { pendingHomeURL = nil }
+        return pendingHomeURL
     }
 
     // MARK: - Navigation-driven session (source of truth)
 
     /// Call from `WKNavigationDelegate` for main-frame URL changes.
-    func updateFromNavigation(url: URL?) {
+    func updateFromNavigation(url: URL?, committed: Bool = false) {
         guard let url else { return }
 
         // Ignore empty provisional documents.
@@ -142,6 +165,11 @@ final class AuthManager: ObservableObject {
             return
         }
 
+        // Back/Forward can cross environments. Reflect the committed page without
+        // calling setInstance, which would load home and lose the conversation.
+        if committed, let host = url.host, let target = TerrierInstance.matching(host: host) {
+            remember(target)
+        }
         lastNavigationURL = url
         apply(phase: Self.classify(url: url))
     }
@@ -188,13 +216,18 @@ final class AuthManager: ObservableObject {
     }
 
     func logout() async {
-        let store = WKWebsiteDataStore.default()
+        await logout(clearing: .default())
+    }
+
+    func logout(clearing store: WKWebsiteDataStore) async {
         await store.removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
             modifiedSince: Date.distantPast
         )
 
         apply(phase: .signedOut)
+        lastNavigationURL = nil
+        pendingHomeURL = nil
         loadHomeToken = UUID()
     }
 
@@ -202,14 +235,15 @@ final class AuthManager: ObservableObject {
     ///
     /// Opening the bare home URL threw away whichever conversation the user was reading,
     /// which made "Open in Browser" close to useless mid-chat.
-    func openInBrowser() {
-        let target: URL
-        if let current = lastNavigationURL, Self.classify(url: current) == .signedIn {
-            target = current
-        } else {
-            target = terrierURL
+    var browserURL: URL {
+        if isAuthenticated, let current = lastNavigationURL, Self.classify(url: current) == .signedIn {
+            return current
         }
-        NSWorkspace.shared.open(target)
+        return terrierURL
+    }
+
+    func openInBrowser() {
+        NSWorkspace.shared.open(browserURL)
     }
 
     /// Brings the panel forward.
@@ -270,20 +304,7 @@ final class AuthManager: ObservableObject {
     /// Campus prod and AIDA Test. Canonical Test is `test.terrierchat-nonprod.bu.edu`;
     /// `test.terriergpt-nonprod.bu.edu` still redirects there and must stay trusted.
     nonisolated static func isTerrierAppHost(_ host: String) -> Bool {
-        if host == "terriergpt.bu.edu" || host.hasSuffix(".terriergpt.bu.edu") {
-            return true
-        }
-        if host == "test.terrierchat-nonprod.bu.edu"
-            || host == "terrierchat-nonprod.bu.edu"
-            || host.hasSuffix(".terrierchat-nonprod.bu.edu") {
-            return true
-        }
-        if host == "test.terriergpt-nonprod.bu.edu"
-            || host == "terriergpt-nonprod.bu.edu"
-            || host.hasSuffix(".terriergpt-nonprod.bu.edu") {
-            return true
-        }
-        return false
+        TerrierInstance.matching(host: host) != nil
     }
 
     private static func isIdentityHost(_ host: String) -> Bool {
@@ -394,7 +415,7 @@ enum ClipboardPrompt {
         var errorDescription: String? {
             switch self {
             case .empty:
-                return "Clipboard is empty"
+                return "Copy some text to the clipboard first."
             }
         }
     }

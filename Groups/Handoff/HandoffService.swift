@@ -28,21 +28,16 @@ enum HandoffService {
     ///   - copyToClipboard: Also put the envelope JSON on the clipboard, for pasting by hand.
     static func export(contract: String?, copyToClipboard: Bool, mode: Mode = .smart) async throws -> HandoffStore.Saved {
         let contract = contract?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        guard AuthManager.shared.phase == .signedIn else { throw HandoffError.notSignedIn }
-        guard let webModel = CaptureCoordinator.shared.webModel,
-              let sources = await webModel.handoffSources() else {
-            throw HandoffError.noPage
-        }
+        guard let webModel = CaptureCoordinator.shared.webModel else { throw HandoffError.noPage }
+        let sources = try await webModel.handoffSources()
         let canFallBack = mode == .smart && (contract == nil || contract == BuiltInContracts.answer)
 
         let saved: HandoffStore.Saved
         if let match = HandoffExtractor.extract(from: sources, contract: contract, untypedBlocks: !canFallBack) {
-            // The prose goes along with the block, unless the block *was* the selection.
-            let prose = match.origin == .selection ? nil : sources.lastMessageProse?.nilIfEmpty
             saved = try HandoffStore.save(
                 match,
                 requestedContract: contract,
-                text: prose,
+                text: sources.prose(for: match),
                 pageURL: webModel.currentURL(),
                 pageTitle: webModel.pageTitle
             )
@@ -57,90 +52,45 @@ enum HandoffService {
         return saved
     }
 
-    /// Saves the answer as text, for answers with no JSON block: the selection if there is
-    /// one, else the newest assistant message, else the page text.
+    /// Saves the selection or newest assistant message as text.
     static func exportText() async throws -> HandoffStore.Saved {
-        guard let webModel = CaptureCoordinator.shared.webModel,
-              let sources = await webModel.handoffSources() else {
-            throw HandoffError.noPage
-        }
+        guard let webModel = CaptureCoordinator.shared.webModel else { throw HandoffError.noPage }
+        let sources = try await webModel.handoffSources()
         return try saveAnswerText(from: sources, webModel: webModel)
     }
 
-    /// A brief ready to paste into an assistant, plus the files it was saved as.
-    struct Prepared {
-        let brief: String
-        let briefURL: URL
-        let saved: HandoffStore.Saved
+    /// Read only. The preview can be cancelled without changing files or the clipboard.
+    static func preview(task: String, contexts: [CapturedContext]) async throws -> HandoffPreview {
+        guard let webModel = CaptureCoordinator.shared.webModel else { throw HandoffError.noPage }
+        let sources = try await webModel.handoffSources()
+        return HandoffPreview(sources: sources, pageTitle: webModel.pageTitle, pageURL: webModel.currentURL(),
+                              task: task, contexts: contexts)
     }
 
-    /// Reads the page once and writes both forms of the handoff: the JSON envelope (for
-    /// recipes, the inbox, and `latest.json`) and the Markdown brief (for a person-facing
-    /// assistant, saved as `latest.md`).
-    static func prepareBrief(task: String, contexts: [CapturedContext]) async throws -> Prepared {
-        guard let webModel = CaptureCoordinator.shared.webModel,
-              let sources = await webModel.handoffSources() else {
-            throw HandoffError.noPage
-        }
-
-        let match = HandoffExtractor.extract(from: sources, contract: nil, untypedBlocks: false)
+    /// Only the confirmation action writes the envelope and the exact Markdown reviewed.
+    static func saveBrief(_ preview: HandoffPreview) throws -> URL {
+        let sources = preview.sources
         let saved: HandoffStore.Saved
-        if let match {
-            let prose = match.origin == .selection ? nil : sources.lastMessageProse?.nilIfEmpty
-            saved = try HandoffStore.save(match, requestedContract: nil, text: prose, pageURL: webModel.currentURL(), pageTitle: webModel.pageTitle)
+        if let match = preview.match {
+            saved = try HandoffStore.save(match, requestedContract: nil, text: sources.prose(for: match),
+                                          pageURL: preview.pageURL, pageTitle: preview.pageTitle)
         } else {
-            saved = try saveAnswerText(from: sources, webModel: webModel)
+            let origin: HandoffExtractor.Origin = sources.selection.isEmpty ? .lastMessage : .selection
+            saved = try HandoffStore.saveAnswerText(sources.answer, origin: origin.rawValue,
+                                                    pageURL: preview.pageURL, pageTitle: preview.pageTitle)
         }
-
-        let selection = sources.selection.trimmingCharacters(in: .whitespacesAndNewlines)
-        let answer = [selection, sources.lastMessageProse, sources.lastMessage, String(sources.text.suffix(20_000))]
-            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty }
-        guard let answer else { throw HandoffError.emptyPage }
-
-        // A selected block is already the answer; repeating it as "structured data" is noise.
-        let structured = match.flatMap { match -> (String?, String)? in
-            guard match.origin != .selection, let json = try? HandoffStore.encode(match.payload) else { return nil }
-            // A block from an earlier message would sit next to the newest answer's prose as if
-            // it were its data. When the newest message is known, the block must be in it.
-            if match.origin == .codeBlock, let last = sources.lastMessage,
-               let contract = match.contract, !last.contains(contract) {
-                return nil
-            }
-            return (match.contract, json)
-        }
-
-        let brief = HandoffBrief(
-            task: task,
-            question: sources.lastUserMessage,
-            contexts: contexts,
-            answer: answer,
-            structured: structured.map { (contract: $0.0, json: $0.1) },
-            conversationTitle: webModel.pageTitle,
-            conversationURL: webModel.currentURL()
-        ).markdown
 
         let briefURL = saved.url.deletingPathExtension().appendingPathExtension("md")
-        try Data(brief.utf8).write(to: briefURL, options: .atomic)
-        try Data(brief.utf8).write(to: HandoffStore.directory.appendingPathComponent("latest.md"), options: .atomic)
-        log.info("Handoff brief \(briefURL.lastPathComponent, privacy: .public), \(brief.count) chars")
-        return Prepared(brief: brief, briefURL: briefURL, saved: saved)
+        let data = Data(preview.brief.utf8)
+        try data.write(to: briefURL, options: .atomic)
+        try data.write(to: HandoffStore.directory.appendingPathComponent("latest.md"), options: .atomic)
+        return briefURL
     }
 
     private static func saveAnswerText(from sources: HandoffSources, webModel: WebViewModel) throws -> HandoffStore.Saved {
-        let selection = sources.selection.trimmingCharacters(in: .whitespacesAndNewlines)
-        let candidates: [(String?, HandoffExtractor.Origin)] = [
-            (selection, .selection),
-            (sources.lastMessage, .lastMessage),
-            // The whole conversation is a poor stand-in for one answer; cap it.
-            (String(sources.text.suffix(20_000)), .pageText),
-        ]
-        guard let (text, origin) = candidates.first(where: { ($0.0 ?? "").isEmpty == false }),
-              let text else {
-            throw HandoffError.emptyPage
-        }
+        let origin: HandoffExtractor.Origin = sources.selection.isEmpty ? .lastMessage : .selection
         let saved = try HandoffStore.saveAnswerText(
-            text,
+            sources.answer,
             origin: origin.rawValue,
             pageURL: webModel.currentURL(),
             pageTitle: webModel.pageTitle
@@ -249,24 +199,26 @@ enum HandoffError: LocalizedError {
         case .notSignedIn:
             return "Sign in to TerrierChat first"
         case .emptyPage:
-            return "The TerrierChat page has no text yet"
+            return "No answer found"
         case .nothingFound(let contract, let hadSelection):
-            if hadSelection { return "The selection isn't \(contract.map { "a \($0) " } ?? "")JSON" }
-            return contract.map { "No \($0) block on the page" } ?? "No JSON block on the page"
+            let scope = hadSelection ? "selection" : "latest answer"
+            return "No \(contract.map { "\($0) " } ?? "")JSON in the \(scope)"
         }
     }
 
     var recoverySuggestion: String? {
         switch self {
         case .notSignedIn:
-            return "The panel is showing a sign-in or error page, not a conversation."
-        case .noPage, .emptyPage:
-            return "Open the panel on the conversation you want to hand off."
+            return "Sign in with your BU account and open the conversation."
+        case .noPage:
+            return "Open TerrierChat from the menu bar and choose a conversation."
+        case .emptyPage:
+            return "Wait for TerrierChat to finish replying or select the text you want to use."
         case .nothingFound(_, true):
-            return "Select just the JSON block, or clear the selection to search the page."
+            return "Select the JSON block or clear your selection to use the latest answer."
         case .nothingFound(let contract, false):
-            return "Ask TerrierChat to end its answer with a ```json block"
-                + (contract.map { " for \($0) — ⋯ ▸ Automation ▸ Copy JSON request puts the instruction on the clipboard." } ?? ".")
+            return contract.map { "Choose ⋯ → Automation → Copy JSON request → \($0), then paste it into the chat." }
+                ?? "Ask TerrierChat for a JSON block or select one in the conversation."
         }
     }
 }

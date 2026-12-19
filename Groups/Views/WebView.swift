@@ -79,10 +79,12 @@ final class WebViewModel: ObservableObject {
             },
             // In-app routing (a chat switch, or LibreChat sending an expired session to
             // /login) changes the URL without any navigation-delegate callback.
-            webView.observe(\.url, options: [.new]) { view, _ in
+            webView.observe(\.url, options: [.new]) { [weak self] view, _ in
                 let value = view.url
+                guard let self else { return }
                 Task { @MainActor in
-                    AuthManager.shared.updateFromNavigation(url: value)
+                    guard self.webView === view, view.url == value else { return }
+                    AuthManager.shared.updateFromNavigation(url: value, committed: !view.isLoading)
                 }
             },
             webView.observe(\.title, options: [.new]) { [weak self] view, _ in
@@ -112,6 +114,7 @@ final class WebViewModel: ObservableObject {
             self.isLoading = false
             self.canGoBack = false
             self.canGoForward = false
+            self.pageTitle = ""
         }
     }
 
@@ -140,80 +143,17 @@ final class WebViewModel: ObservableObject {
         return (try? await evaluate(js)) ?? ""
     }
 
-    /// Selection if there is one, otherwise the whole readable body text, capped.
-    func selectionOrPageText(limit: Int = 20_000) async -> String {
-        let selection = await selectedText()
-        if !selection.isEmpty { return selection }
-
-        let js = """
-        (function(){
-          try {
-            var el = document.querySelector('main') || document.body;
-            return (el.innerText || '').trim().slice(0, \(limit));
-          } catch (e) { return ''; }
-        })()
-        """
-        return (try? await evaluate(js)) ?? ""
-    }
-
-    /// Everything a handoff might be extracted from, in one round trip: the selection, the text
-    /// of every `<pre>` block, and the readable page text.
-    ///
-    /// `<pre>` is how any Markdown renderer emits a fenced code block, so this leans on HTML
-    /// semantics rather than on TerrierChat's class names — the same reason `selectedText()`
-    /// uses `getSelection()`. Rendering strips the ```json fence, which is why the blocks are
-    /// read as elements instead of being searched for in `innerText`.
-    ///
-    /// Returns `nil` when there is no web view at all (panel never opened), so callers can tell
-    /// "nothing on the page" from "no page".
-    func handoffSources(limit: Int = 200_000) async -> HandoffSources? {
-        guard webView != nil else { return nil }
-        let js = """
-        (function(){
-          try {
-            var sel = String(window.getSelection() || '').trim();
-            var blocks = Array.prototype.map.call(document.querySelectorAll('pre'), function(p){
-              return (p.innerText || '').trim();
-            }).filter(function(t){ return t.length > 0; });
-            var el = document.querySelector('main') || document.body;
-            var text = (el.innerText || '').trim().slice(-\(limit));
-            // Newest assistant message, best effort. These are the containers chat UIs
-            // (TerrierChat's included) render Markdown answers into; if none match, the
-            // caller falls back to the page text. Nothing here is required to work.
-            var last = null, prose = null;
-            var selectors = ['[data-message-author-role="assistant"]', '.agent-turn', '.markdown.prose', '.markdown'];
-            for (var i = 0; i < selectors.length && last === null; i++) {
-              var nodes = document.querySelectorAll(selectors[i]);
-              for (var j = nodes.length - 1; j >= 0; j--) {
-                var t = (nodes[j].innerText || '').trim();
-                if (t.length > 0) {
-                  last = t;
-                  // Cut the code blocks out of the rendered text. (A detached clone would
-                  // lose the paragraph breaks: innerText needs layout.)
-                  prose = t;
-                  nodes[j].querySelectorAll('pre').forEach(function(p){
-                    var code = (p.innerText || '').trim();
-                    if (code) { prose = prose.replace(code, ''); }
-                  });
-                  prose = prose.replace(/\\n{3,}/g, '\\n\\n').trim();
-                  break;
-                }
-              }
-            }
-            // The question that produced it, for the handoff brief. Same best effort.
-            var asked = null;
-            var userNodes = document.querySelectorAll('[data-message-author-role="user"], .user-turn');
-            for (var k = userNodes.length - 1; k >= 0 && asked === null; k--) {
-              var u = (userNodes[k].innerText || '').trim();
-              if (u.length > 0) { asked = u; }
-            }
-            return JSON.stringify({ selection: sel, blocks: blocks, text: text, lastMessage: last, lastMessageProse: prose, lastUserMessage: asked });
-          } catch (e) { return ''; }
-        })()
-        """
-        let raw = (try? await evaluate(js)) ?? ""
-        let decoded = raw.data(using: .utf8).flatMap { try? JSONDecoder().decode(HandoffSources.self, from: $0) }
-        return decoded ?? HandoffSources(selection: "", blocks: [], text: "")
+    /// All save, draft and export actions use the same selection or latest answer.
+    func handoffSources() async throws -> HandoffSources {
+        guard let webView, let url = webView.url else { throw HandoffError.noPage }
+        guard AuthManager.shared.isAuthenticated, AuthManager.classify(url: url) == .signedIn else {
+            throw HandoffError.notSignedIn
+        }
+        let raw = try await evaluate(ChatPage.snapshot)
+        guard self.webView === webView, webView.url == url, AuthManager.shared.isAuthenticated,
+              let sources = try? JSONDecoder().decode(HandoffSources.self, from: Data(raw.utf8)),
+              !sources.answer.isEmpty else { throw HandoffError.emptyPage }
+        return sources
     }
 
     func currentURL() -> URL? { webView?.url }
@@ -262,12 +202,8 @@ struct WebView: NSViewRepresentable {
         context.coordinator.webView = webView
         model.attach(webView)
         // An Ask link that arrived before the panel ever opened asked for a fresh chat.
-        let pending = AuthManager.shared.pendingHomeURL
+        let pending = AuthManager.shared.takePendingHomeURL()
         webView.load(URLRequest(url: pending ?? url))
-        if pending != nil {
-            // Deferred: this runs inside a SwiftUI view update.
-            Task { @MainActor in AuthManager.shared.clearPendingHomeURL() }
-        }
         return webView
     }
 
@@ -312,8 +248,7 @@ struct WebView: NSViewRepresentable {
             webView?.reload()
         }
 
-        /// Full navigation to home (post-logout clean slate), or to AuthManager.pendingHomeURL
-        /// when Ask requested a fresh `/c/new`.
+        /// Full navigation to home, or to a fresh `/c/new` requested by Ask.
         func loadHomeIfNeeded(trigger: UUID) {
             if lastHomeTrigger == nil {
                 lastHomeTrigger = trigger
@@ -321,20 +256,15 @@ struct WebView: NSViewRepresentable {
             }
             guard lastHomeTrigger != trigger else { return }
             lastHomeTrigger = trigger
-            let destination: URL = {
-                if let pending = AuthManager.shared.pendingHomeURL {
-                    AuthManager.shared.clearPendingHomeURL()
-                    return pending
-                }
-                return homeURL
-            }()
+            let destination = AuthManager.shared.takePendingHomeURL() ?? homeURL
             webView?.load(URLRequest(url: destination))
         }
 
-        private func reportNavigation(from webView: WKWebView, url: URL? = nil) {
-            let resolved = url ?? webView.url
+        private func reportNavigation(from webView: WKWebView, committed: Bool) {
+            let resolved = webView.url
             Task { @MainActor in
-                AuthManager.shared.updateFromNavigation(url: resolved)
+                guard self.model.webView === webView, webView.url == resolved else { return }
+                AuthManager.shared.updateFromNavigation(url: resolved, committed: committed)
             }
         }
 
@@ -421,14 +351,8 @@ struct WebView: NSViewRepresentable {
                 }
             }
 
-            // Only main-frame navigations update session (not iframes).
-            // `targetFrame == nil` means a new window request; session updates when it loads in-panel.
-            if let target = navigationAction.targetFrame, target.isMainFrame {
-                Task { @MainActor in
-                    AuthManager.shared.updateFromNavigation(url: url)
-                }
-            }
-
+            // A request can become a download or get cancelled. Track the actual URL
+            // via KVO and navigation callbacks, not the proposed destination.
             decisionHandler(.allow)
         }
 
@@ -437,15 +361,6 @@ struct WebView: NSViewRepresentable {
             decidePolicyFor navigationResponse: WKNavigationResponse,
             decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
         ) {
-            // A response that becomes a download never replaces the page, so it must not
-            // move the session either.
-            if navigationResponse.isForMainFrame, navigationResponse.canShowMIMEType,
-               let url = navigationResponse.response.url {
-                Task { @MainActor in
-                    AuthManager.shared.updateFromNavigation(url: url)
-                }
-            }
-
             if navigationResponse.canShowMIMEType {
                 decisionHandler(.allow)
             } else {
@@ -463,15 +378,15 @@ struct WebView: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
-            reportNavigation(from: webView)
+            reportNavigation(from: webView, committed: false)
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            reportNavigation(from: webView)
+            reportNavigation(from: webView, committed: true)
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            reportNavigation(from: webView)
+            reportNavigation(from: webView, committed: true)
         }
 
         func webView(

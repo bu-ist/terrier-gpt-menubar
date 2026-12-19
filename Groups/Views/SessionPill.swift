@@ -86,10 +86,10 @@ struct SessionPill: View {
     private var helpText: String {
         switch phase {
         case .loading: return "Loading TerrierChat…"
-        case .signedOut: return "Signed out — sign in inside the window if prompted"
-        case .authenticating: return "Signing in via BU / Microsoft SSO…"
+        case .signedOut: return "Sign in with your BU account in this panel."
+        case .authenticating: return "Signing in with your BU account…"
         case .signedIn: return "Signed in to TerrierChat"
-        case .unreachable: return "Can't reach TerrierChat — check your connection or VPN"
+        case .unreachable: return "Check your internet connection or BU VPN, then click Try Again."
         }
     }
 }
@@ -103,10 +103,8 @@ private struct BreathingDot: ViewModifier {
         content
             .scaleEffect(active && expanded ? 1.35 : 1.0)
             .opacity(active && expanded ? 0.55 : 1.0)
-            .onAppear {
-                guard active, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-                withAnimation(TG.Motion.ambient) { expanded = true }
-            }
+            .tgAnimation(TG.Motion.ambient, value: expanded)
+            .onChange(of: active, initial: true) { _, enabled in expanded = enabled }
             .onDisappear { expanded = false }
     }
 }

@@ -111,7 +111,7 @@ struct PanelHeader: View {
                 Button {
                     Task { await coordinator.captureBrowser() }
                 } label: {
-                    Label("Page in \(browser)", systemImage: "safari")
+                    Label("Current tab in \(browser)", systemImage: "safari")
                 }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
 
@@ -139,7 +139,7 @@ struct PanelHeader: View {
             Button {
                 Task { await coordinator.captureAnswer() }
             } label: {
-                Label("Selection in this chat", systemImage: "text.quote")
+                Label("Selected text in this chat", systemImage: "text.quote")
             }
 
             Divider()
@@ -147,29 +147,29 @@ struct PanelHeader: View {
             Button {
                 Task { await coordinator.captureMail() }
             } label: {
-                Label("Mail message", systemImage: "envelope")
+                Label("Selected message in Mail", systemImage: "envelope")
             }
 
             Button {
                 Task { await coordinator.captureOutlook() }
             } label: {
-                Label("Outlook message", systemImage: "envelope.badge")
+                Label("Selected message in Outlook", systemImage: "envelope.badge")
             }
 
             Button {
                 Task { await coordinator.openTicketAndCapture() }
             } label: {
-                Label("Open ticket from clipboard…", systemImage: "ticket")
+                Label("Open and capture ticket from clipboard", systemImage: "ticket")
             }
 
             if !BrowserTarget.running.isEmpty {
                 Divider()
                 Menu("From another browser") {
                     ForEach(BrowserTarget.running) { target in
-                        Button(target.name) {
+                        Button("Current tab in \(target.name)") {
                             Task { await coordinator.captureBrowser(target) }
                         }
-                        Button("Full page — \(target.name)") {
+                        Button("Full page in \(target.name)") {
                             Task { await coordinator.captureBrowser(target, mode: .fullPage) }
                         }
                     }
@@ -187,8 +187,9 @@ struct PanelHeader: View {
         .buttonStyle(.glassCircle(tint: TG.scarlet, prominent: coordinator.hasContext, id: "capture", in: glass))
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(coordinator.isWorking ? "Working…" : "Capture context from another app")
-        .accessibilityLabel(coordinator.isWorking ? "Capture context, working" : "Capture context")
+        .disabled(coordinator.isWorking)
+        .help(coordinator.isWorking ? "Finishing the current action…" : "Add context from an app, the clipboard, or this chat")
+        .accessibilityLabel(coordinator.isWorking ? "Capture in progress" : "Capture context")
     }
 
     private var overflowMenu: some View {
@@ -221,7 +222,7 @@ struct PanelHeader: View {
                     Text(item.title).tag(item)
                 }
             } label: {
-                Label("Instance", systemImage: "server.rack")
+                Label("TerrierChat environment", systemImage: "server.rack")
             }
 
             AutomationMenu(coordinator: coordinator)
@@ -233,7 +234,7 @@ struct PanelHeader: View {
             Button {
                 AutomationPermission.openAutomationSettings()
             } label: {
-                Label("Permissions…", systemImage: "lock.shield")
+                Label("Automation Permissions…", systemImage: "lock.shield")
             }
 
             // Always offered: a session that broke half-way still needs a way to start clean.
@@ -259,7 +260,7 @@ struct PanelHeader: View {
         .buttonStyle(.glassCircle(tint: TG.graphite, id: "overflow", in: glass))
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("More")
+        .help("More options, automation, and settings")
         .accessibilityLabel("More options")
 
     }

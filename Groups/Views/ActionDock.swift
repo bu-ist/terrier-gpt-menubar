@@ -51,7 +51,7 @@ struct ActionDock: View {
                 .popover(isPresented: isShowing(.reminder), arrowEdge: .top) {
                     ReminderComposer(coordinator: coordinator, isPresented: isShowing(.reminder))
                 }
-                .help("Reminders — turn the answer into a reminder")
+                .help("Create a reminder from your selection or the latest answer")
                 .accessibilityLabel("Save to Reminders")
 
                 Button {
@@ -63,7 +63,7 @@ struct ActionDock: View {
                 .popover(isPresented: isShowing(.event), arrowEdge: .top) {
                     EventComposer(coordinator: coordinator, isPresented: isShowing(.event))
                 }
-                .help("Calendar — turn the answer into an event")
+                .help("Create a calendar event from your selection or the latest answer")
                 .accessibilityLabel("Save to Calendar")
 
                 draftMenu
@@ -77,7 +77,7 @@ struct ActionDock: View {
                 }
                 .buttonStyle(.glassPill(tint: TG.jade, prominent: true, id: "handoff", in: glass))
                 .keyboardShortcut("j", modifiers: [.command, .shift])
-                .help("Send TerrierChat's answer, with its context, to Claude, Gemini, or Grok (⇧⌘J)")
+                .help("Choose Claude, Gemini, or Grok to continue the conversation (⇧⌘J)")
                 .popover(isPresented: isShowing(.handoff), arrowEdge: .top) {
                     HandoffPicker(coordinator: coordinator, isPresented: isShowing(.handoff))
                 }
@@ -114,7 +114,7 @@ struct ActionDock: View {
         .buttonStyle(.glassCircle(tint: TG.gold, id: "notes", in: glass))
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Notes — click to save as a new note, hold for more")
+        .help("Save your selection or the latest answer to Notes. Press and hold to add to an existing note.")
         .accessibilityLabel("Save to Notes")
     }
 
@@ -128,18 +128,18 @@ struct ActionDock: View {
     private var draftMenu: some View {
         Menu {
             Section("Mail") {
-                Button("Reply draft") {
+                Button("Draft a reply to the selected message") {
                     Task { await coordinator.draftMailReply() }
                 }
-                Button("New message draft") {
+                Button("Draft a new message") {
                     Task { await coordinator.draftMailNew() }
                 }
             }
             Section("Outlook") {
-                Button("Reply draft") {
+                Button("Draft a reply to the selected message") {
                     Task { await coordinator.draftOutlookReply() }
                 }
-                Button("New message draft") {
+                Button("Draft a new message") {
                     Task { await coordinator.draftOutlookNew() }
                 }
             }
@@ -150,17 +150,14 @@ struct ActionDock: View {
         .buttonStyle(.glassCircle(tint: TG.azure, id: "draft", in: glass))
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Draft in Mail or Outlook — never sends")
+        .help("Draft an email from your selection or the latest answer. You review and send it in Mail or Outlook.")
         .accessibilityLabel("Draft email")
     }
 }
 
 // MARK: - Handoff picker
 
-/// Asks where the answer should go, then does everything in one click: writes the brief,
-/// copies it, and opens the assistant.
-///
-/// The last choice is remembered and answers to Return, so a habitual handoff is ⇧⌘J, ↩.
+/// Choosing an assistant only opens a preview. Confirmation is a separate action.
 private struct HandoffPicker: View {
 
     @ObservedObject var coordinator: CaptureCoordinator
@@ -168,16 +165,30 @@ private struct HandoffPicker: View {
 
     @State private var task = ""
     @State private var includeContext = true
-    @FocusState private var taskFocused: Bool
+    @State private var reviewing: AITarget?
 
     private let last = AITarget.last
 
     var body: some View {
+        if let reviewing {
+            HandoffReview(target: reviewing, task: task,
+                          contexts: includeContext ? coordinator.enabledContexts : [],
+                          back: { self.reviewing = nil },
+                          cancel: { isPresented = false }) { preview, prefill in
+                isPresented = false
+                Task { await coordinator.handOff(to: reviewing, preview: preview, prefill: prefill) }
+            }
+        } else {
+            picker
+        }
+    }
+
+    private var picker: some View {
         VStack(alignment: .leading, spacing: TG.Space.regular) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Hand off to…")
+                Text("Continue with another assistant")
                     .font(.system(size: 15, weight: .semibold))
-                Text("Your question, context, and TerrierChat's answer — copied and ready.")
+                Text("Choose an assistant to preview your brief. Nothing is shared until you confirm.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -186,13 +197,13 @@ private struct HandoffPicker: View {
             HStack(spacing: TG.Space.snug) {
                 ForEach(AITarget.allCases) { target in
                     TargetCard(target: target, isDefault: target == last) {
-                        send(to: target)
+                        reviewing = target
                     }
                 }
             }
 
             VStack(alignment: .leading, spacing: TG.Space.tight) {
-                Text("What should it do?")
+                Text("What should the assistant do next?")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
 
@@ -200,7 +211,6 @@ private struct HandoffPicker: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .lineLimit(2...4)
-                    .focused($taskFocused)
                     .padding(TG.Space.snug)
                     .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: TG.Radius.control, style: .continuous))
 
@@ -213,7 +223,7 @@ private struct HandoffPicker: View {
                 }
             }
 
-            if coordinator.hasContext {
+            if !coordinator.enabledContexts.isEmpty {
                 Toggle(isOn: $includeContext) {
                     Text("Include captured context (\(coordinator.enabledContexts.count))")
                         .font(.system(size: 11))
@@ -224,7 +234,7 @@ private struct HandoffPicker: View {
 
             HStack(spacing: 4) {
                 Image(systemName: "return")
-                Text("sends to \(last.name)")
+                Text("previews the brief for \(last.name)")
             }
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
@@ -233,8 +243,7 @@ private struct HandoffPicker: View {
         .padding(TG.Space.loose)
         .frame(width: 400)
         .background {
-            // Return goes to the remembered assistant even while typing in the field.
-            Button("") { send(to: last) }
+            Button("") { reviewing = last }
                 .keyboardShortcut(.defaultAction)
                 .opacity(0)
                 .frame(width: 0, height: 0)
@@ -242,12 +251,6 @@ private struct HandoffPicker: View {
         }
     }
 
-    private func send(to target: AITarget) {
-        isPresented = false
-        let contexts = includeContext ? coordinator.contexts : []
-        let task = task
-        Task { await coordinator.handOff(to: target, task: task, contexts: contexts) }
-    }
 }
 
 private struct TargetCard: View {
@@ -292,8 +295,8 @@ private struct TargetCard: View {
         .scaleEffect(hovering ? 1.03 : 1)
         .onHover { hovering = $0 }
         .tgAnimation(TG.Motion.snap, value: hovering)
-        .help("Copy the handoff and open \(target.name)")
-        .accessibilityLabel("Hand off to \(target.name)")
+        .help("Preview the brief for \(target.name)")
+        .accessibilityLabel("Preview handoff to \(target.name)")
     }
 }
 
@@ -355,7 +358,7 @@ struct AutomationMenu: View {
                 }
                 let contracts = HandoffStore.availableContracts()
                 if !contracts.isEmpty {
-                    Menu("Save a specific contract") {
+                    Menu("Save JSON by contract") {
                         ForEach(contracts, id: \.self) { contract in
                             Button(contract) {
                                 Task { await coordinator.exportHandoff(contract: contract, copyToClipboard: false) }
@@ -376,8 +379,8 @@ struct AutomationMenu: View {
                 }
                 Button(
                     ReminderPromptWatcher.shared.isEnabled
-                        ? "Stop watching Reminders “TerrierChat”"
-                        : "Watch Reminders “TerrierChat” list"
+                        ? "Stop watching the “TerrierChat” list in Reminders"
+                        : "Watch the “TerrierChat” list in Reminders"
                 ) {
                     ReminderPromptWatcher.shared.setEnabled(!ReminderPromptWatcher.shared.isEnabled)
                 }
@@ -407,7 +410,7 @@ private struct ReminderComposer: View {
     @Binding var isPresented: Bool
 
     @State private var hasDueDate = true
-    @State private var due = Date.nextQuarterHour
+    @State private var due = Date().nextQuarterHour()
     @State private var listName: String = ""
     @State private var lists: [String] = []
 
@@ -416,12 +419,12 @@ private struct ReminderComposer: View {
             Text("New reminder")
                 .font(.system(size: 13, weight: .semibold))
 
-            Toggle("Remind me", isOn: $hasDueDate.animation(TG.Motion.snap))
+            Toggle("Set a date and time", isOn: $hasDueDate)
                 .toggleStyle(.switch)
                 .controlSize(.small)
 
             if hasDueDate {
-                DatePicker("", selection: $due, displayedComponents: [.date, .hourAndMinute])
+                DatePicker("Remind me on", selection: $due, displayedComponents: [.date, .hourAndMinute])
                     .datePickerStyle(.compact)
                     .labelsHidden()
                     .transition(.blurReplace)
@@ -439,7 +442,7 @@ private struct ReminderComposer: View {
                 Spacer()
                 Button("Cancel") { isPresented = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Add") {
+                Button("Add Reminder") {
                     isPresented = false
                     Task { await coordinator.sendToReminders(due: hasDueDate ? due : nil, listName: listName.isEmpty ? nil : listName) }
                 }
@@ -449,6 +452,7 @@ private struct ReminderComposer: View {
         }
         .padding(TG.Space.loose)
         .frame(width: 280)
+        .tgAnimation(TG.Motion.snap, value: hasDueDate)
         .task { lists = EventKitBridge.shared.reminderListNames() }
     }
 }
@@ -460,7 +464,7 @@ private struct EventComposer: View {
     @ObservedObject var coordinator: CaptureCoordinator
     @Binding var isPresented: Bool
 
-    @State private var start = Date.nextQuarterHour
+    @State private var start = Date().nextQuarterHour()
     @State private var duration = 30
     @State private var calendarName: String = ""
     @State private var calendars: [String] = []
@@ -476,7 +480,7 @@ private struct EventComposer: View {
                 .datePickerStyle(.compact)
                 .controlSize(.small)
 
-            Picker("Length", selection: $duration) {
+            Picker("Duration", selection: $duration) {
                 ForEach(durations, id: \.self) { Text("\($0) min").tag($0) }
             }
             .controlSize(.small)
@@ -493,7 +497,7 @@ private struct EventComposer: View {
                 Spacer()
                 Button("Cancel") { isPresented = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Create") {
+                Button("Create Event") {
                     isPresented = false
                     Task {
                         await coordinator.sendToCalendar(
@@ -510,20 +514,5 @@ private struct EventComposer: View {
         .padding(TG.Space.loose)
         .frame(width: 300)
         .task { calendars = EventKitBridge.shared.calendarNames() }
-    }
-}
-
-extension Date {
-    /// Rounds forward to the next quarter hour — a saner default than "right now" for
-    /// something the user is about to schedule.
-    static var nextQuarterHour: Date {
-        let calendar = Calendar.current
-        let now = Date()
-        let minute = calendar.component(.minute, from: now)
-        let bump = 15 - (minute % 15)
-        return calendar.date(
-            bySetting: .second, value: 0,
-            of: calendar.date(byAdding: .minute, value: bump, to: now) ?? now
-        ) ?? now
     }
 }

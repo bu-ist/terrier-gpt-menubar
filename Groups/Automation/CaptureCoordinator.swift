@@ -65,7 +65,8 @@ final class CaptureCoordinator: ObservableObject {
     static let shared = CaptureCoordinator()
 
     @Published var contexts: [CapturedContext] = []
-    @Published var instruction: String = ""
+    /// Only persist a person's choice. Automatic suggestions follow the included captures.
+    @Published private var chosenInstruction: String?
     @Published var toast: Toast?
     /// Set while an Apple Event is in flight, so the UI can show the shimmer instead of
     /// looking frozen for the second or two a cold browser takes to answer.
@@ -87,6 +88,11 @@ final class CaptureCoordinator: ObservableObject {
 
     var enabledContexts: [CapturedContext] { contexts.filter(\.isEnabled) }
 
+    var instruction: String {
+        get { chosenInstruction ?? PromptComposer.suggestedInstruction(for: contexts) }
+        set { chosenInstruction = newValue.isEmpty || newValue == PromptComposer.defaultInstruction ? nil : newValue }
+    }
+
     var composedPrompt: String {
         PromptComposer.compose(instruction: instruction, contexts: contexts)
     }
@@ -98,34 +104,42 @@ final class CaptureCoordinator: ObservableObject {
 
     // MARK: - Capturing
 
-    func captureBrowser(_ target: BrowserTarget? = nil, mode: BrowserBridge.CaptureMode = .selection) async {
+    func captureBrowser(_ target: BrowserTarget? = nil, mode: BrowserBridge.CaptureMode = .selection, ticket: TicketRef? = nil) async {
         await perform {
-            let resolved = target ?? BrowserBridge.frontmostBrowser()
-            // Companion already returns the full page / ticket form — prefer it when the bridge
-            // is up. Fall through to AppleScript (selection or full-page JS).
-            if let resolved,
-               let context = await CompanionBridge.capture(from: resolved, mode: mode) {
-                self.add(context)
-                self.replaceSiteCard(for: context.body)
-                self.applySuggestedInstruction(for: context)
-                return Toast(
-                    kind: context.partial == nil ? .success : .info,
-                    title: "Captured from \(context.source.label)",
-                    detail: context.partial ?? "\(context.title) · Companion"
-                )
+            guard let resolved = target ?? BrowserBridge.frontmostBrowser() else {
+                throw AutomationError.notRunning(app: "a supported browser")
             }
-            let context = try await {
-                if let target { return try await BrowserBridge.capture(from: target, mode: mode) }
-                return try await BrowserBridge.captureFromFrontmost(mode: mode)
-            }()
+            let context: CapturedContext
+            let usedCompanion: Bool
+            if let ticket {
+                var companionHit = false
+                guard let ready = try await TicketCapture.wait(for: ticket, read: {
+                    let page = try await self.readBrowser(resolved, mode: mode, requirePageText: true)
+                    companionHit = page?.companion == true
+                    return page?.context
+                }) else {
+                    return Toast(
+                        kind: .info,
+                        title: "Couldn't confirm \(ticket.display). Nothing captured.",
+                        detail: "Finish signing in if ServiceNow asked, then open the ticket in \(resolved.name) and choose Capture → Full page."
+                    )
+                }
+                context = ready
+                usedCompanion = companionHit
+            } else if let companion = await CompanionBridge.capture(from: resolved, mode: mode) {
+                context = companion
+                usedCompanion = true
+            } else {
+                context = try await BrowserBridge.capture(from: resolved, mode: mode)
+                usedCompanion = false
+            }
             self.add(context)
             self.replaceSiteCard(for: context.body)
-            self.applySuggestedInstruction(for: context)
             let modeLabel = mode == .fullPage ? "Full page · " : ""
             // Say why the richer companion capture was skipped, instead of falling back silently.
-            let bridgeHint = resolved.map(CompanionBridge.supports) == true && !CompanionBridge.pythonIsAvailable
-                ? " · Companion bridge needs Command Line Tools: run xcode-select --install"
-                : ""
+            let bridgeHint = CompanionBridge.supports(resolved) && !CompanionBridge.pythonIsAvailable
+                ? " · To enable Companion, run xcode-select --install."
+                : (usedCompanion ? " · Companion" : "")
             return Toast(
                 kind: context.partial == nil ? .success : .info,
                 title: "Captured from \(context.source.label)",
@@ -164,11 +178,11 @@ final class CaptureCoordinator: ObservableObject {
 
     func captureClipboard() {
         guard let context = ClipboardPrompt.captureFromPasteboard() else {
-            show(Toast(kind: .info, title: "Clipboard is empty"))
+            show(Toast(kind: .info, title: "No text on the clipboard", detail: "Copy some text, then try again."))
             return
         }
         add(context)
-        show(Toast(kind: .success, title: "Captured clipboard", detail: context.detail))
+        show(Toast(kind: .success, title: "Added clipboard text", detail: context.detail))
     }
 
     /// Opens a ServiceNow record in the default browser, waits for the tab, then captures it.
@@ -185,22 +199,23 @@ final class CaptureCoordinator: ObservableObject {
             return
         }
         let url = ticket.openURL()
-        NSWorkspace.shared.open(url)
+        guard NSWorkspace.shared.open(url) else {
+            show(Toast(kind: .failure, title: "Couldn't open \(ticket.display)", detail: "Check your default browser and try again."))
+            return
+        }
         show(Toast(
             kind: .info,
             title: "Opening \(ticket.display)",
-            detail: "Capturing once the tab settles…"
+            detail: "Waiting for the ServiceNow page to load…"
         ))
-        // Give SSO / the form a moment. Prefer the most recently active browser (the one that
-        // just received the URL) over FrontmostAppTracker, which still points at whoever we
-        // left when the panel opened.
-        try? await Task.sleep(for: .seconds(2.5))
-        // NSWorkspace lists apps in launch order, not by recent use, so "first running browser"
-        // was often the wrong one with Safari and Chrome both open.
-        let defaultBrowser = NSWorkspace.shared.urlForApplication(toOpen: url)
-            .flatMap { Bundle(url: $0)?.bundleIdentifier }
-            .flatMap(BrowserTarget.matching(bundleID:))
-        await captureBrowser(defaultBrowser ?? BrowserTarget.running.first, mode: .fullPage)
+        // Never substitute a different running browser for the one that opened the ticket.
+        guard let defaultBrowser = NSWorkspace.shared.urlForApplication(toOpen: url)
+            .flatMap({ Bundle(url: $0)?.bundleIdentifier })
+            .flatMap(BrowserTarget.matching(bundleID:)) else {
+            show(Toast(kind: .info, title: "Ticket opened without a capture", detail: "Copy the ticket text and choose Capture → Clipboard."))
+            return
+        }
+        await captureBrowser(defaultBrowser, mode: .fullPage, ticket: ticket)
     }
 
     /// Captures whatever the user has selected inside the TerrierChat page.
@@ -302,6 +317,10 @@ final class CaptureCoordinator: ObservableObject {
     /// we don't control; one redesign upstream and it breaks silently. Clipboard-and-paste is
     /// boring, but it keeps working.
     func copyPrompt() {
+        guard !enabledContexts.isEmpty else {
+            show(Toast(kind: .info, title: "Select a capture first", detail: "Click a capture to include it in the prompt."))
+            return
+        }
         let prompt = composedPrompt
         guard !prompt.isEmpty else { return }
         ClipboardPrompt.write(prompt)
@@ -310,26 +329,18 @@ final class CaptureCoordinator: ObservableObject {
 
     // MARK: - Filing results
 
-    /// The text the "send to" actions act on: the user's selection in the page, else the page
-    /// itself, else the composed prompt.
-    private func materialToFile() async -> (title: String, body: String, url: URL?) {
-        // Signed out, mid-SSO or offline, "the page" is a login screen or an error.
-        if let webModel, AuthManager.shared.phase == .signedIn {
-            let text = await webModel.selectionOrPageText()
-            if !text.isEmpty {
-                let title = webModel.pageTitle.isEmpty ? "TerrierChat" : webModel.pageTitle
-                return (title, text, webModel.currentURL())
-            }
-        }
-        let prompt = composedPrompt
-        return ("TerrierChat prompt", prompt, contexts.first?.url)
+    /// Never substitute the prompt or chat history for a missing answer.
+    private func materialToFile() async throws -> (title: String, body: String, url: URL?) {
+        guard let webModel else { throw HandoffError.noPage }
+        let sources = try await webModel.handoffSources()
+        let title = webModel.pageTitle.isEmpty ? "TerrierChat" : webModel.pageTitle
+        return (title, sources.answer, webModel.currentURL())
     }
 
     /// Opens a Mail reply draft to the selected message. Never sends.
     func draftMailReply() async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
             try await MailBridge.draftReply(body: material.body)
             return Toast(
                 kind: .success,
@@ -343,8 +354,7 @@ final class CaptureCoordinator: ObservableObject {
     /// Opens a new Mail message draft (not a reply). Never sends.
     func draftMailNew() async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
             try await MailBridge.draftNewMessage(
                 subject: Self.shortTitle(from: material.title, fallbackBody: material.body),
                 body: material.body
@@ -360,8 +370,7 @@ final class CaptureCoordinator: ObservableObject {
 
     func draftOutlookReply() async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
             try await OutlookBridge.draftReply(body: material.body)
             return Toast(
                 kind: .success,
@@ -373,8 +382,7 @@ final class CaptureCoordinator: ObservableObject {
 
     func draftOutlookNew() async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
             try await OutlookBridge.draftNewMessage(
                 subject: Self.shortTitle(from: material.title, fallbackBody: material.body),
                 body: material.body
@@ -392,23 +400,12 @@ final class CaptureCoordinator: ObservableObject {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         instruction = trimmed
-        show(Toast(kind: .success, title: "Prompt set", detail: "Copy prompt, then paste into the chat."))
-    }
-
-    /// When a ServiceNow / TECTools page lands and the instruction is still the default, offer
-    /// the site-specific one so the first paste is already useful.
-    private func applySuggestedInstruction(for context: CapturedContext) {
-        guard let suggested = context.siteKind.suggestedInstruction else { return }
-        let current = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        if current.isEmpty || current == PromptComposer.defaultInstruction {
-            instruction = suggested
-        }
+        show(Toast(kind: .success, title: "Instruction selected", detail: "Choose Copy prompt, then paste it into the chat with ⌘V."))
     }
 
     func sendToNotes(append: Bool = false) async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
 
             let stamp = Self.stampFormatter.string(from: Date())
             let html = Self.notesHTML(body: material.body, url: material.url, stamp: stamp)
@@ -429,8 +426,7 @@ final class CaptureCoordinator: ObservableObject {
 
     func sendToReminders(due: Date?, listName: String? = nil) async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
 
             let list = try await EventKitBridge.shared.createReminder(
                 title: Self.shortTitle(from: material.title, fallbackBody: material.body),
@@ -450,8 +446,7 @@ final class CaptureCoordinator: ObservableObject {
 
     func sendToCalendar(start: Date, durationMinutes: Int, calendarName: String? = nil) async {
         await perform {
-            let material = await self.materialToFile()
-            guard !material.body.isEmpty else { throw AppleAppsError.emptyContent }
+            let material = try await self.materialToFile()
 
             let calendar = try await EventKitBridge.shared.createEvent(
                 title: Self.shortTitle(from: material.title, fallbackBody: material.body),
@@ -481,22 +476,43 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    /// The main handoff: write a brief with the context and TerrierChat's answer, put it on the
-    /// clipboard, and open the chosen assistant with it.
-    func handOff(to target: AITarget, task: String, contexts: [CapturedContext]) async {
+    /// Saves the brief the user already reviewed, copies that exact text, and opens the assistant.
+    /// The link carries the brief only when `prefill` is on and the destination accepts it.
+    func handOff(to target: AITarget, preview: HandoffPreview, prefill: Bool) async {
         AITarget.last = target
         await perform {
-            let prepared = try await HandoffService.prepareBrief(task: task, contexts: contexts)
-            ClipboardPrompt.write(prepared.brief)
-            let prefilled = target.open(with: prepared.brief)
+            let briefURL = try HandoffService.saveBrief(preview)
+            ClipboardPrompt.write(preview.brief)
+            let prefilled = target.open(with: prefill ? preview.brief : nil)
             return Toast(
                 kind: .success,
                 title: "Opening \(target.name)",
                 detail: prefilled
-                    ? "The handoff is filled in and on your clipboard."
-                    : "Handoff copied. Paste it with ⌘V.",
-                action: .reveal(prepared.briefURL)
+                    ? "The reviewed brief is filled in and on your clipboard."
+                    : "Reviewed brief copied. Paste it with ⌘V.",
+                action: .reveal(briefURL)
             )
+        }
+    }
+
+    /// One browser read for a ticket wait. A tab that is still opening is not a failure yet.
+    private func readBrowser(_ target: BrowserTarget, mode: BrowserBridge.CaptureMode,
+                             requirePageText: Bool) async throws -> (context: CapturedContext, companion: Bool)? {
+        // Ticket polling already waits on the page. A four-second companion stall would
+        // use up the wait before the record can be confirmed twice.
+        if let companion = await CompanionBridge.capture(from: target, mode: mode, timeout: 1) {
+            return (companion, true)
+        }
+        do {
+            let context = try await BrowserBridge.capture(from: target, mode: mode, requirePageText: requirePageText)
+            return (context, false)
+        } catch let error as AutomationError {
+            switch error {
+            case .notRunning, .noResult, .scriptFailed:
+                return nil
+            case .permissionDenied, .permissionNotGranted, .javaScriptFromAppleEventsDisabled, .unsupported:
+                throw error
+            }
         }
     }
 
@@ -524,10 +540,10 @@ final class CaptureCoordinator: ObservableObject {
         let detail: String?
         switch TerrierInstance.resolve(instance) {
         case .nonprod: detail = "Test · \(TerrierInstance.nonprod.homeURL.host ?? "nonprod")"
-        case .production: detail = "Prod"
+        case .production: detail = "Production"
         case .none: detail = nil
         }
-        show(Toast(kind: .success, title: "Prompt ready — paste with ⌘V", detail: detail))
+        show(Toast(kind: .success, title: "Prompt copied. Paste with ⌘V.", detail: detail))
     }
 
     /// `terriergpt://handoff?text=1` — the answer as plain text, no JSON needed.
@@ -544,8 +560,8 @@ final class CaptureCoordinator: ObservableObject {
         if saved.isTextFallback {
             return Toast(
                 kind: .info,
-                title: "Handoff \(verb) — answer text",
-                detail: "No JSON block in the answer. ⋯ ▸ Automation ▸ Copy standing instruction makes TerrierChat add one every time.",
+                title: "Answer \(verb) as JSON",
+                detail: "The JSON file contains the answer as plain text.",
                 action: .reveal(saved.url)
             )
         }
@@ -588,8 +604,8 @@ final class CaptureCoordinator: ObservableObject {
             if recipes, let url = URL(string: "ctsrecipes://inbox") { CTSRecipesApp.open(url) }
             return Toast(
                 kind: recipes ? .success : .info,
-                title: "Sent to CTS Recipes",
-                detail: recipes ? dropped.lastPathComponent : "Saved to the inbox. Install CTS Recipes to have a recipe pick it up.",
+                title: recipes ? "Sent to CTS Recipes" : "Saved to the CTS Recipes inbox",
+                detail: recipes ? dropped.lastPathComponent : "Install CTS Recipes to process the saved answer.",
                 action: .reveal(dropped)
             )
         }

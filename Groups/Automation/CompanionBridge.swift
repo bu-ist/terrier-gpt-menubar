@@ -94,7 +94,8 @@ nonisolated enum CompanionBridge {
     // MARK: - Capture
 
     /// The companion's reading of `target`'s front tab, or nil when the bridge is down.
-    static func capture(from target: BrowserTarget, mode: BrowserBridge.CaptureMode = .selection) async -> CapturedContext? {
+    static func capture(from target: BrowserTarget, mode: BrowserBridge.CaptureMode = .selection,
+                        timeout: TimeInterval = 4) async -> CapturedContext? {
         guard hostTargets.contains(where: { $0.name == target.name }) else { return nil }
         guard hostIsAlive(target.name) else { return nil }
 
@@ -128,8 +129,8 @@ nonisolated enum CompanionBridge {
             return nil
         }
 
-        let deadline = Date().addingTimeInterval(4)
-        while Date() < deadline {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !Task.isCancelled, Date() < deadline {
             if let object = readObject(responseURL), object["id"] as? String == id {
                 guard object["ok"] as? Bool == true else { return nil }
                 return context(from: object, browserName: target.name, mode: mode)
@@ -216,7 +217,7 @@ nonisolated enum CompanionBridge {
         let selection = (object["selection"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let body = (object["body"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // "Full page" means the page even when something happens to be selected.
-        let text = (mode == .fullPage && !body.isEmpty) || selection.isEmpty ? body : selection
+        let text = mode == .fullPage || selection.isEmpty ? body : selection
         guard !text.isEmpty else { return nil }
 
         let url = URL(string: (object["url"] as? String) ?? "")
