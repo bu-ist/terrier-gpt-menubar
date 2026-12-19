@@ -8,15 +8,13 @@ import OSLog
 ///
 /// Round-trip for the file-out path: capture → Reminders is already built; this closes the
 /// loop the other way. Opt-in via the Automation menu so a busy Reminders database never
-/// surprises the user. Processed items get a `terriergpt://` URL stamped on them so they
-/// are not re-queued after a restart.
+/// surprises the user. Processed IDs are tracked locally without editing reminders.
 @MainActor
 final class ReminderPromptWatcher: ObservableObject {
 
     static let shared = ReminderPromptWatcher()
 
     static let listName = "TerrierChat"
-    private static let processedURLScheme = "terriergpt-queued"
 
     @Published private(set) var isEnabled: Bool = UserDefaults.standard.bool(forKey: Keys.enabled)
 
@@ -121,37 +119,14 @@ final class ReminderPromptWatcher: ObservableObject {
         // Cancelling the task doesn't cancel EventKit's callback.
         guard isEnabled, !Task.isCancelled else { return }
 
-        var prompts: [String] = []
+        var batch = ReminderPromptBatch()
         for reminder in reminders {
-            if let url = reminder.url, url.scheme == Self.processedURLScheme { continue }
-            let title = reminder.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let notes = reminder.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let prompt: String
-            if title.isEmpty && notes.isEmpty {
-                continue
-            } else if notes.isEmpty {
-                prompt = title
-            } else if title.isEmpty {
-                prompt = notes
-            } else {
-                prompt = "\(title)\n\n\(notes)"
-            }
-
-            reminder.url = URL(string: "\(Self.processedURLScheme)://\(reminder.calendarItemIdentifier)")
-            do {
-                try store.save(reminder, commit: true)
-            } catch {
-                log.error("Could not mark reminder processed: \(error.localizedDescription, privacy: .public)")
-                continue
-            }
-
-            prompts.append(prompt)
+            batch.add(id: reminder.calendarItemIdentifier, url: reminder.url,
+                      title: reminder.title, notes: reminder.notes)
         }
 
-        // Every pending reminder goes out in one ask: one panel, one clipboard write, nothing
-        // overwritten by the next sweep that our own save triggers.
-        guard !prompts.isEmpty else { return }
-        CaptureCoordinator.shared.ask(prompt: prompts.joined(separator: "\n\n---\n\n"), instance: nil)
+        guard let prompt = batch.commit() else { return }
+        CaptureCoordinator.shared.ask(prompt: prompt, instance: nil)
     }
 
     private func requireAccess() async throws {

@@ -9,6 +9,7 @@ struct PanelTests {
         try await checkAnswers()
         checkCaptures()
         checkScheduling()
+        checkReminderBatch()
         print("All panel tests passed.")
     }
 
@@ -74,6 +75,27 @@ struct PanelTests {
         capture.url = URL(string: "https://example.org/")
         precondition(!ticket.matches(capture))
         print("ok    Captures: ticket number, browser host and excluded site instructions")
+    }
+
+    static func checkReminderBatch() {
+        let suite = "TerrierPanelTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let link = URL(string: "https://bu.service-now.com/incident.do")!
+        var batch = ReminderPromptBatch(defaults: defaults)
+        batch.add(id: "old", url: URL(string: "terriergpt-queued://old"), title: "Legacy", notes: nil)
+        batch.add(id: "a", url: link, title: "Follow up", notes: "Check status")
+        batch.add(id: "a", url: link, title: "Duplicate", notes: nil)
+        batch.add(id: "b", url: nil, title: " ", notes: nil)
+        precondition(batch.commit() == "Follow up\n\nCheck status")
+        precondition(defaults.persistentDomain(forName: suite) as? [String: [String]] ==
+                     ["ReminderPromptWatcherProcessedIDs": ["a"]])
+        var next = ReminderPromptBatch(defaults: defaults)
+        next.add(id: "a", url: link, title: "Already processed", notes: nil)
+        precondition(next.commit() == nil)
+        next.add(id: "b", url: link, title: nil, notes: "New details")
+        precondition(next.commit() == "New details")
+        print("ok    Reminders: linked items, legacy markers, duplicates, empty items and restart")
     }
 
     static func checkScheduling() {

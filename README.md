@@ -76,7 +76,7 @@ CTS Recipes' `browser-actions.json`. The extension is sandboxed with one excepti
 | Mail / Outlook | AppleScript | Capture the selected message; open a reply or new-message **draft** only (never Send) |
 | Finder | AppleScript | Same |
 | Notes | AppleScript | Notes has no public framework API |
-| Reminders | **EventKit** | File-out plus an optional watch on a list named *TerrierChat* that queues prompts |
+| Reminders | **EventKit** | Save an answer or watch the *TerrierChat* list for prompts. The watcher tracks processed IDs locally on this Mac and leaves reminder links untouched. |
 | Calendar | **EventKit** | Same |
 | ServiceNow / TECTools tabs | Capture + chip label | Automatic instructions follow included captures. Excluding or removing a site removes its suggestion. Explicitly chosen instructions take precedence. Writes stay in the Companion. |
 | Any app with selectable text | **Services menu** | No scripting, no Automation permission, works everywhere |
