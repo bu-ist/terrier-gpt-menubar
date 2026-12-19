@@ -13,7 +13,7 @@ answer somewhere it still exists tomorrow.
 - Lives in the menu bar (sparkles icon); click for the full TerrierChat interface
 - **Production | Test** under **⋯ → TerrierChat environment** (remembered between launches). Test is
   `https://test.terrierchat-nonprod.bu.edu/` — use it for CTS Ticket Search Desk / KB Desk / Morning Brief.
-  An amber **TEST** badge shows whenever you are not on campus prod.
+  The amber **TEST** badge and environment picker follow the loaded chat, including Back and Forward.
 - **Capture context** from the frontmost browser tab (selection or full page), Mail / Outlook
   messages, the Finder selection, the clipboard, or your own selection inside the chat — each
   one shows up as a chip you can switch in or out of the prompt
@@ -64,7 +64,7 @@ CTS Recipes' `browser-actions.json`. The extension is sandboxed with one excepti
   the companion cloned next to this repo (`TERRIERGPT_COMPANION_DIR` overrides the path).
 - Work here only for the native side: `SafariExtension/Sources`, signing, and entitlements.
 - Bridge tests without Safari: `Scripts/tests/test-safari-handler.sh`.
-- Panel tests: `Scripts/tests/test-panel.sh` runs local WebKit fixtures, ticket checks and scheduling tests without a BU login. Run `Scripts/tests/test-site-card.sh` for site matching.
+- Panel tests: `Scripts/tests/test-panel.sh` checks local WebKit fixtures, environment changes, sign-out, ticket captures, reminder processing and scheduling without a BU login. Run `Scripts/tests/test-site-card.sh` for site matching.
 - Turn it on: Safari → Settings → Extensions → TerrierChat Companion. Debug builds that aren't
   distributed through the App Store also need Develop → *Allow Unsigned Extensions*.
 

@@ -7,10 +7,38 @@ struct PanelTests {
     static func main() async throws {
         _ = NSApplication.shared
         try await checkAnswers()
+        await checkNavigation()
         checkCaptures()
         checkScheduling()
         checkReminderBatch()
         print("All panel tests passed.")
+    }
+
+    static func checkNavigation() async {
+        let suite = "TerrierNavigationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let auth = AuthManager(defaults: defaults)
+        let production = TerrierInstance.production.homeURL.appendingPathComponent("c/first")
+        let test = TerrierInstance.nonprod.homeURL.appendingPathComponent("c/second")
+        auth.updateFromNavigation(url: production, committed: true)
+        auth.setInstance(.nonprod)
+        let token = auth.loadHomeToken
+        auth.updateFromNavigation(url: test, committed: true)
+        auth.updateFromNavigation(url: production, committed: false)
+        precondition(auth.instance.badge == "TEST")
+        auth.updateFromNavigation(url: production, committed: true)
+        precondition(auth.instance == .production && auth.instance.badge == nil && auth.browserURL == production)
+        precondition(AuthManager(defaults: defaults).instance == .production)
+        auth.updateFromNavigation(url: URL(string: "https://test.terriergpt-nonprod.bu.edu/"), committed: true)
+        precondition(auth.instance == .nonprod)
+        auth.updateFromNavigation(url: URL(string: "https://login.microsoftonline.com/"), committed: true)
+        precondition(auth.instance == .nonprod && auth.phase == .authenticating)
+        auth.updateFromNavigation(url: test, committed: true)
+        precondition(auth.loadHomeToken == token && auth.browserURL == test)
+        await auth.logout(clearing: .nonPersistent())
+        precondition(auth.lastNavigationURL == nil && auth.browserURL == TerrierInstance.nonprod.homeURL)
+        print("ok    Navigation: Production/Test history, redirects, SSO, no forced reload and signed-out browser URL")
     }
 
     static func checkAnswers() async throws {

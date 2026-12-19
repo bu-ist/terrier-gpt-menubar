@@ -84,7 +84,7 @@ final class WebViewModel: ObservableObject {
                 guard let self else { return }
                 Task { @MainActor in
                     guard self.webView === view, view.url == value else { return }
-                    AuthManager.shared.updateFromNavigation(url: value)
+                    AuthManager.shared.updateFromNavigation(url: value, committed: !view.isLoading)
                 }
             },
             webView.observe(\.title, options: [.new]) { [weak self] view, _ in
@@ -260,11 +260,11 @@ struct WebView: NSViewRepresentable {
             webView?.load(URLRequest(url: destination))
         }
 
-        private func reportNavigation(from webView: WKWebView) {
+        private func reportNavigation(from webView: WKWebView, committed: Bool) {
             let resolved = webView.url
             Task { @MainActor in
                 guard self.model.webView === webView, webView.url == resolved else { return }
-                AuthManager.shared.updateFromNavigation(url: resolved)
+                AuthManager.shared.updateFromNavigation(url: resolved, committed: committed)
             }
         }
 
@@ -378,15 +378,15 @@ struct WebView: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
-            reportNavigation(from: webView)
+            reportNavigation(from: webView, committed: false)
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            reportNavigation(from: webView)
+            reportNavigation(from: webView, committed: true)
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            reportNavigation(from: webView)
+            reportNavigation(from: webView, committed: true)
         }
 
         func webView(

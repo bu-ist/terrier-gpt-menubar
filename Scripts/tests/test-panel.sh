@@ -6,6 +6,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 xcrun swiftc -parse-as-library -default-isolation MainActor \
   -target "$(uname -m)-apple-macos26.6" -o "$WORK/panel-tests" \
+  Groups/Auth/AuthManager.swift Groups/MenuBar/MenuBarPanel.swift \
   Groups/Automation/{CapturedContext,ReminderPromptBatch,Scheduling,SiteKind}.swift \
   Groups/Design/TGDesign.swift Groups/Handoff/HandoffExtractor.swift \
   Groups/Views/ChatPage.swift Scripts/tests/panel-main.swift
